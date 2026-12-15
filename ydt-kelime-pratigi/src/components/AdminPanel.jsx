@@ -43,7 +43,8 @@ export default function AdminPanel({ setCurrentView }) {
     meaning: "",
     hint: "",
     example: "",
-    level: "B1"
+    level: "B1",
+    ydt: false
   });
   const [csvText, setCsvText] = useState("");
 
@@ -55,9 +56,10 @@ export default function AdminPanel({ setCurrentView }) {
   const [wordQInput, setWordQInput] = useState("");
   const [wordQ, setWordQ] = useState("");
   const [wordLevelFilter, setWordLevelFilter] = useState("");
+  const [wordYdtFilter, setWordYdtFilter] = useState("");
   const [wordsLoading, setWordsLoading] = useState(false);
   const [editWord, setEditWord] = useState(null);
-  const [editWordForm, setEditWordForm] = useState({ term: "", meaning: "", hint: "", example: "", level: "B1" });
+  const [editWordForm, setEditWordForm] = useState({ term: "", meaning: "", hint: "", example: "", level: "B1", ydt: false });
   const [editWordSaving, setEditWordSaving] = useState(false);
 
   const [usersMeta, setUsersMeta] = useState(null);
@@ -246,7 +248,7 @@ export default function AdminPanel({ setCurrentView }) {
 
   useEffect(() => {
     setWordsPage(1);
-  }, [wordQ, wordLevelFilter, wordsLimit]);
+  }, [wordQ, wordLevelFilter, wordYdtFilter, wordsLimit]);
 
   useEffect(() => {
     if (!isAuthed || !token) return;
@@ -261,8 +263,9 @@ export default function AdminPanel({ setCurrentView }) {
     p.set("order", "desc");
     if (wordQ.trim()) p.set("q", wordQ.trim());
     if (wordLevelFilter) p.set("level", wordLevelFilter);
+    if (wordYdtFilter) p.set("ydt", wordYdtFilter);
     return p.toString();
-  }, [wordsPage, wordsLimit, wordQ, wordLevelFilter]);
+  }, [wordsPage, wordsLimit, wordQ, wordLevelFilter, wordYdtFilter]);
 
   const loadWords = useCallback(async () => {
     if (!token) return;
@@ -296,6 +299,7 @@ export default function AdminPanel({ setCurrentView }) {
       hint: w?.hint || "",
       example: w?.example || "",
       level: w?.level || "B1",
+      ydt: w?.ydt === true,
     });
   };
 
@@ -319,6 +323,7 @@ export default function AdminPanel({ setCurrentView }) {
           hint: editWordForm.hint,
           example: editWordForm.example,
           level: editWordForm.level,
+          ydt: editWordForm.ydt === true,
         }),
       });
       const data = await res.json();
@@ -1812,6 +1817,14 @@ export default function AdminPanel({ setCurrentView }) {
               </option>
             ))}
           </select>
+          <label className="admin-small">
+            <input
+              type="checkbox"
+              checked={single.ydt === true}
+              onChange={(e) => setSingle({ ...single, ydt: e.target.checked })}
+            />{" "}
+            YDT kelimesi
+          </label>
           <button type="submit">Ekle</button>
         </form>
       </section>}
@@ -1819,7 +1832,7 @@ export default function AdminPanel({ setCurrentView }) {
       {isAuthed && <section className="admin-section">
         <h3>CSV içe aktar</h3>
         <p className="admin-small">
-          İlk satır başlık: <code>term,meaning,hint,example,level</code> — hint/example opsiyonel.
+          İlk satır başlık: <code>term,meaning,hint,example,level,ydt</code> — hint/example/ydt opsiyonel (ydt: 1 veya 0).
         </p>
         <form onSubmit={importCsv}>
           <textarea
@@ -1860,6 +1873,16 @@ export default function AdminPanel({ setCurrentView }) {
             </select>
             <select
               className="admin-select"
+              value={wordYdtFilter}
+              onChange={(e) => setWordYdtFilter(e.target.value)}
+              aria-label="YDT filtresi"
+            >
+              <option value="">YDT: hepsi</option>
+              <option value="1">Sadece YDT</option>
+              <option value="0">YDT dışı</option>
+            </select>
+            <select
+              className="admin-select"
               value={wordsLimit}
               onChange={(e) => setWordsLimit(Number(e.target.value))}
               aria-label="Sayfa başına"
@@ -1887,6 +1910,7 @@ export default function AdminPanel({ setCurrentView }) {
                   <th>Term</th>
                   <th>Meaning</th>
                   <th>Level</th>
+                  <th>YDT</th>
                   <th>Güncellendi</th>
                   <th>İşlem</th>
                 </tr>
@@ -1897,6 +1921,7 @@ export default function AdminPanel({ setCurrentView }) {
                     <td><strong>{w.term}</strong></td>
                     <td>{w.meaning}</td>
                     <td className="admin-td-nowrap">{w.level || "—"}</td>
+                    <td className="admin-td-nowrap">{w.ydt ? "✓" : ""}</td>
                     <td className="admin-td-nowrap">
                       {w.updatedAt ? new Date(w.updatedAt).toLocaleString("tr-TR") : "—"}
                     </td>
@@ -1908,7 +1933,7 @@ export default function AdminPanel({ setCurrentView }) {
                 ))}
                 {wordsList.length === 0 && !wordsLoading && (
                   <tr>
-                    <td colSpan={5}>Kayıt yok veya filtreye uyan kelime bulunamadı.</td>
+                    <td colSpan={6}>Kayıt yok veya filtreye uyan kelime bulunamadı.</td>
                   </tr>
                 )}
               </tbody>
@@ -1960,6 +1985,14 @@ export default function AdminPanel({ setCurrentView }) {
                     <option key={lv} value={lv}>{lv}</option>
                   ))}
                 </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={editWordForm.ydt === true}
+                  onChange={(e) => setEditWordForm((f) => ({ ...f, ydt: e.target.checked }))}
+                />{" "}
+                YDT kelimesi
               </label>
             </div>
             <div className="admin-modal-actions">

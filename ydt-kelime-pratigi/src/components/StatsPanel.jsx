@@ -26,6 +26,7 @@ const StatsPanel = memo(({ stats, resetStats, isInRoom, practiceLevel, setPracti
             onChange={(e) => setPracticeLevel(e.target.value)}
           >
             <option value="ALL">Tümü (Karma)</option>
+            <option value="YDT">YDT kelimeleri</option>
             <option value="A1-A2">A1 - A2</option>
             <option value="B1-B2">B1 - B2</option>
             <option value="B1-C2">B1 - C2</option>

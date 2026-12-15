@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/smoke.test.js tests/authToken.test.js tests/aiUsage.test.js tests/billingPlans.test.js tests/paddleSignature.test.js tests/premium.test.js tests/premiumDisplay.test.js tests/userSearch.test.js tests/seo.test.mjs",
+    "test": "node --test tests/smoke.test.js tests/authToken.test.js tests/aiUsage.test.js tests/billingPlans.test.js tests/paddleSignature.test.js tests/premium.test.js tests/premiumDisplay.test.js tests/userSearch.test.js tests/seo.test.mjs tests/wordMigration.test.js",
     "smoke": "node scripts/smokeBoot.js",
     "check": "node scripts/checkSyntax.js",
     "data:validate": "node scripts/validateWordData.js",
@@ -13,7 +13,9 @@
     "data:corrections": "node applyCorrections.js",
     "data:meaning": "node scripts/applyMeaningCorrections.js",
     "data:pipeline": "node semanticChecker.js && node applyCorrections.js && node scripts/applyMeaningCorrections.js --apply",
-    "build": "cd ydt-kelime-pratigi && npm ci && npm run build"
+    "build": "cd ydt-kelime-pratigi && npm ci && npm run build",
+    "words:build": "node scripts/word-curation/build.js",
+    "words:migrate": "node scripts/word-curation/migrate.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.81.0",

@@ -33,3 +33,6 @@ ydt-kelime-pratigi/dist
 database.db
 semantic_suggestions.json
 scratch/
+
+# Kelime göçü yedekleri (canlı veri içerir)
+backups/
