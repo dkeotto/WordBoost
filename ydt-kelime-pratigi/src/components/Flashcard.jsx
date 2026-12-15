@@ -1,70 +1,98 @@
 import React, { memo } from 'react';
 
-const Flashcard = memo(({ 
-  word, 
-  isFlipped, 
-  flipCard, 
-  showHint, 
-  setShowHint, 
-  showExample, 
-  setShowExample, 
-  feedback, 
-  feedbackMessage, 
-  favorites, 
-  toggleFavorite, 
-  speakWord 
-}) => (
+const Flashcard = memo(({
+  word,
+  isFlipped,
+  flipCard,
+  showHint,
+  setShowHint,
+  showExample,
+  setShowExample,
+  feedback,
+  feedbackMessage,
+  favorites,
+  toggleFavorite,
+  speakWord
+}) => {
+  const isFavorite = (favorites || []).some(w => w.term === word.term);
+
+  return (
     <div className="flashcard-container">
-      <div className="flashcard" onClick={flipCard}>
+      {/*
+        key={word.term}: her yeni kelimede kart sıfırdan, ön yüzü açık olarak
+        oluşturulur. Böylece önceki kart çevrilmişken geçildiğinde "geri dönme"
+        animasyonu oynamaz ve yeni kelimenin Türkçe anlamı bir an bile görünmez.
+      */}
+      <div
+        key={word.term}
+        className="flashcard"
+        onClick={flipCard}
+        role="button"
+        tabIndex={0}
+        aria-pressed={isFlipped}
+        aria-label={isFlipped ? `${word.term}: ${word.meaning}` : `${word.term} — anlamı görmek için çevir`}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(); }
+        }}
+      >
         <div className={`card-inner ${isFlipped ? 'flipped' : ''}`}>
-          <div className="card-front">
-            <div className="flashcard-level">{word.level || "?"}</div>
-            
-            <button 
-              className="flashcard-speak-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                speakWord(word);
-              }}
-              title="Telaffuz"
-            >
-              🔊
-            </button>
+          <div className="card-front" aria-hidden={isFlipped}>
+            <div className="flashcard-badges">
+              <span className="flashcard-level">{word.level || "?"}</span>
+              {word.ydt && <span className="flashcard-ydt">YDT</span>}
+            </div>
 
-            <button 
-              className="flashcard-fav-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleFavorite(word);
-              }}
-            >
-              {(favorites || []).find(w => w.term === word.term) ? "⭐" : "☆"}
-            </button>
+            <div className="flashcard-actions">
+              <button
+                type="button"
+                className="flashcard-speak-btn"
+                onClick={(e) => { e.stopPropagation(); speakWord(word); }}
+                title="Telaffuz"
+                aria-label="Telaffuz"
+              >
+                🔊
+              </button>
+              <button
+                type="button"
+                className={`flashcard-fav-btn ${isFavorite ? 'is-fav' : ''}`}
+                onClick={(e) => { e.stopPropagation(); toggleFavorite(word); }}
+                title={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+                aria-label={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+              >
+                {isFavorite ? "★" : "☆"}
+              </button>
+            </div>
 
-            <h2>{word.term}</h2>
-            <p className="hint-text">Kartı çevirmek için tıklayın</p>
+            <h2 className="flashcard-term">{word.term}</h2>
+            <p className="hint-text">↻ Anlamını görmek için dokun</p>
           </div>
-          <div className="card-back">
-            <h3>{word.meaning}</h3>
+
+          <div className="card-back" aria-hidden={!isFlipped}>
+            <span className="flashcard-back-label">Türkçe anlamı</span>
+            <h3 className="flashcard-meaning">{word.meaning}</h3>
+            <span className="flashcard-back-term">{word.term}</span>
           </div>
         </div>
       </div>
-      
+
       <div className="extra-info-buttons">
-        <button 
+        <button
+          type="button"
           className={`info-btn ${showHint ? 'active' : ''}`}
           onClick={(e) => { e.stopPropagation(); setShowHint(!showHint); }}
         >
           💡 İpucu
         </button>
-        <button 
+        <button
+          type="button"
           className={`info-btn ${showExample ? 'active' : ''}`}
           onClick={(e) => { e.stopPropagation(); setShowExample(!showExample); }}
         >
           📝 Örnek Kullanım
         </button>
       </div>
-      
+
       {(showHint || showExample) && (
         <div className="extra-info-display">
           {showHint && (
@@ -79,7 +107,7 @@ const Flashcard = memo(({
           )}
         </div>
       )}
-      
+
       {feedback && (
         <div
           key={feedback.id}
@@ -89,6 +117,7 @@ const Flashcard = memo(({
         </div>
       )}
     </div>
-));
+  );
+});
 
 export default Flashcard;

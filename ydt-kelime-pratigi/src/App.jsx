@@ -1656,15 +1656,6 @@ const RoomView = ({ roomCode, users, username, isHost, setCurrentView, leaveRoom
 };
 
 function App() {
-  const renderCounter = useRef(0);
-  renderCounter.current++;
-
-  console.log(`WordBoost: App Render #${renderCounter.current}`);
-  
-  useEffect(() => {
-    console.log("WordBoost: App component mounted successfully.");
-  }, []);
-
   // 1. STATE & REFS
   const [selectedLevel, setSelectedLevel] = useState("ALL");
   const [practiceLevel, setPracticeLevel] = useState("ALL");
@@ -2096,9 +2087,7 @@ function App() {
 
   useEffect(() => {
     if (splashExiting) {
-      console.log("WordBoost: Splash exiting triggered. Finishing in 780ms.");
       const t = setTimeout(() => {
-        console.log("WordBoost: Splash DONE. Mounting App UI.");
         setSplashDone(true);
       }, 780);
       return () => clearTimeout(t);
@@ -2201,18 +2190,6 @@ function App() {
 
   // Removed history.replaceState loop for safety
 
-  // Render-loop güvenlik durdurması — hook kurallarına uymak için tüm hook'lardan SONRA.
-  if (renderCounter.current > 150) {
-    return (
-      <div style={{ background: 'red', color: 'white', padding: '50px', minHeight: '100vh' }}>
-        <h1>CRITICAL RENDER LOOP DETECTED</h1>
-        <p>The application has exceeded 150 renders in a single session. This is a safety halt.</p>
-        <p>Render count: {renderCounter.current}</p>
-        <button onClick={() => window.location.reload()}>Hard Reset</button>
-      </div>
-    );
-  }
-  console.log(`WordBoost Render: loadingWords=${loadingWords}, splashExiting=${splashExiting}, splashDone=${splashDone}, currentView=${currentView}`);
 
   return (
     <ErrorBoundary>
