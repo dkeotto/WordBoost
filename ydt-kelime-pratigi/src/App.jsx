@@ -2058,7 +2058,9 @@ function App() {
 
   // Words loading from cache or API
   useEffect(() => {
-    const cacheKey = "ydt_words_cache_v2";
+    // Kelime verisi değişince sürümü artırın: eski önbellek atılır, herkes yeni listeyi hemen alır
+    const cacheKey = "ydt_words_cache_v3";
+    try { localStorage.removeItem("ydt_words_cache_v2"); } catch { /**/ }
     // Safety: force exit loading after 8 seconds no matter what
     const safetyTimer = setTimeout(() => setLoadingWords(false), 8000);
     try {
