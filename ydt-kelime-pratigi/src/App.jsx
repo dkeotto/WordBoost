@@ -31,6 +31,7 @@ import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
 import { playSound, generateOptions } from "./utils/gameUtils";
 import { applySeo } from "./seo/applySeo";
+import { pathForView, viewForPath, SITE_INFO_TABS } from "./seo/routes";
 import "./App.css";
 import "./styles/theme.css";
 
@@ -40,23 +41,17 @@ const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
 
 function readSiteInfoTabFromUrl() {
   if (typeof window === "undefined") return "features";
+  const fromPath = viewForPath(window.location.pathname).siteInfoTab;
+  if (fromPath) return fromPath;
+  // Eski bağlantılar: /bilgi#about gibi
   const h = window.location.hash.replace(/^#/, "").toLowerCase();
-  if (["features", "about", "privacy", "terms"].includes(h)) return h;
-  return "features";
+  return SITE_INFO_TABS.includes(h) ? h : "features";
 }
 
 function readInitialViewFromUrl() {
   if (typeof window === "undefined") return "practice";
-  const p = window.location.pathname.replace(/\/$/, "") || "/";
-  if (p === "/pricing") return "pricing";
-  if (p === "/terms") return "terms";
-  if (p === "/privacy") return "privacy";
-  if (p === "/bilgi" || p === "/info") return "site-info";
-  if (p === "/draw" || p === "/resim") return "draw-reveal";
-  if (p === "/classroom") return "classroom";
-  const h = window.location.hash.replace("#", "").toLowerCase();
-  if (h === "admin") return "admin";
-  return "practice";
+  if (window.location.hash.replace("#", "").toLowerCase() === "admin") return "admin";
+  return viewForPath(window.location.pathname).view;
 }
 
 // BADGE CONSTANTS — ./constants/badges.js
@@ -1666,10 +1661,26 @@ function App() {
   const [words, setWords] = useState([]);
   const [user, setUser] = useState(null);
   const [currentView, setCurrentView] = useState(() => readInitialViewFromUrl());
-  useEffect(() => { applySeo(currentView); }, [currentView]);
   const [siteInfoTab, setSiteInfoTab] = useState(() =>
     readInitialViewFromUrl() === "site-info" ? readSiteInfoTabFromUrl() : "features"
   );
+  useEffect(() => { applySeo(currentView, siteInfoTab); }, [currentView, siteInfoTab]);
+
+  // Görünüm ↔ adres: her bölümün kendi adresi olur; geri/ileri tuşu ve yenileme çalışır.
+  const urlSyncedOnce = useRef(false);
+  useEffect(() => {
+    const loc = window.location;
+    if (loc.pathname.startsWith("/auth/")) return; // Google giriş dönüşü kendi yönlendirmesini yapar
+    const target = pathForView(currentView, siteInfoTab);
+    if (!target) return; // admin, başka kullanıcının profili: adres değişmez
+    if (!urlSyncedOnce.current) {
+      // İlk açılış: eski/kısa adresi düzelt, giriş parametrelerini (?token=) koru
+      urlSyncedOnce.current = true;
+      if (loc.pathname !== target) window.history.replaceState(window.history.state, "", target + loc.search + loc.hash);
+      return;
+    }
+    if (loc.pathname !== target) window.history.pushState({}, "", target);
+  }, [currentView, siteInfoTab]);
   const [loadingWords, setLoadingWords] = useState(true);
   const [splashExiting, setSplashExiting] = useState(true);
   const [splashDone, setSplashDone] = useState(true); // Default to true for stability
@@ -2181,9 +2192,10 @@ function App() {
 
   // URL Popstate
   useEffect(() => {
-    const onPop = () => { 
-      const v = readInitialViewFromUrl(); 
-      setCurrentView(v); 
+    const onPop = () => {
+      const { view, siteInfoTab: tab } = viewForPath(window.location.pathname);
+      setCurrentView(view);
+      if (tab) setSiteInfoTab(tab);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);

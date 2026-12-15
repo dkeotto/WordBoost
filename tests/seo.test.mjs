@@ -10,7 +10,7 @@ import {
   buildRobots,
   escapeAttr,
 } from '../ydt-kelime-pratigi/scripts/prerenderSeo.mjs';
-import { SEO_ROUTES, DEFAULT_SEO, sitemapEntries, seoForView } from '../ydt-kelime-pratigi/src/seo/routes.js';
+import { SEO_ROUTES, DEFAULT_SEO, sitemapEntries, seoForView, pathForView, viewForPath } from '../ydt-kelime-pratigi/src/seo/routes.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const indexHtml = fs.readFileSync(path.join(here, '..', 'ydt-kelime-pratigi', 'index.html'), 'utf8');
@@ -58,7 +58,7 @@ test('robots.txt sitemap gösterir ve API taranmaz', () => {
 });
 
 test('bilinmeyen görünüm ana sayfa SEO bilgisini kullanır', () => {
-  assert.strictEqual(seoForView('synonyms'), DEFAULT_SEO);
+  assert.strictEqual(seoForView('olmayan-gorunum'), DEFAULT_SEO);
   assert.strictEqual(seoForView('pricing').path, '/pricing');
 });
 
@@ -67,4 +67,42 @@ test('açıklamalar Google sınırında (≤160 karakter), başlıklar ≤70', (
     assert.ok(r.description.length <= 160, `${r.path} açıklaması ${r.description.length} karakter`);
     assert.ok(r.title.length <= 70, `${r.path} başlığı ${r.title.length} karakter`);
   }
+});
+
+test('her bölümün kendi adresi var ve adres aynı bölümü açar', () => {
+  const shared = { room: 'room-menu' }; // aynı adresi paylaşır; yenileyince oda menüsü açılır
+  const tabs = ['about', 'privacy', 'terms'];
+  for (const [view, route] of Object.entries(SEO_ROUTES)) {
+    if (tabs.includes(view)) {
+      assert.deepStrictEqual(viewForPath(route.path), { view: 'site-info', siteInfoTab: view, known: true });
+      assert.strictEqual(pathForView('site-info', view), route.path);
+      continue;
+    }
+    assert.strictEqual(pathForView(view), route.path, view);
+    const back = viewForPath(route.path);
+    assert.strictEqual(back.view, shared[view] || view, route.path);
+    assert.strictEqual(back.known, true);
+  }
+  for (const p of ['/test', '/dashboard', '/leaderboard', '/phrasal-verbs', '/kelimeler']) {
+    assert.ok(viewForPath(p).known, p);
+  }
+});
+
+test('adres çözümleme: sondaki eğik çizgi, büyük harf, eski adresler ve bilinmeyenler', () => {
+  assert.strictEqual(viewForPath('/leaderboard/').view, 'leaderboard');
+  assert.strictEqual(viewForPath('/Dashboard').view, 'dashboard');
+  assert.strictEqual(viewForPath('/info').view, 'site-info');
+  assert.strictEqual(viewForPath('/resim').view, 'draw-reveal');
+  assert.strictEqual(viewForPath('/bilgi').siteInfoTab, 'features');
+  assert.deepStrictEqual(viewForPath('/yok-boyle-bir-sayfa'), { view: 'practice', siteInfoTab: null, known: false });
+  assert.strictEqual(viewForPath('/').view, 'practice');
+  assert.strictEqual(pathForView('admin'), null);
+  assert.strictEqual(pathForView('public-profile'), null);
+  assert.strictEqual(pathForView('site-info', 'features'), '/bilgi');
+});
+
+test('kişiye özel sayfalar site haritasına girmez', () => {
+  const paths = sitemapEntries().map((r) => r.path);
+  for (const p of ['/dashboard', '/favorites', '/wrong-words', '/profile', '/room']) assert.ok(!paths.includes(p), p);
+  for (const p of ['/', '/test', '/kelimeler', '/synonyms', '/leaderboard', '/terms']) assert.ok(paths.includes(p), p);
 });
