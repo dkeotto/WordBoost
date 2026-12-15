@@ -254,7 +254,13 @@ const WordListView = ({
 }) => {
   return (
     <div className="word-list">
-      <h2>Tüm Kelimeler ({words.length}) - Alfabetik</h2>
+      <h2>
+        {selectedLevel === "ALL"
+          ? `Tüm Kelimeler (${words.length})`
+          : selectedLevel === "YDT"
+            ? `YDT Kelimeleri (${filteredWords.length})`
+            : `${selectedLevel} Seviyesi Kelimeler (${filteredWords.length})`}
+      </h2>
 
       <div className="search-box">
         <input
@@ -267,7 +273,7 @@ const WordListView = ({
           value={selectedLevel}
           onChange={(e)=>setSelectedLevel(e.target.value)}
         >
-          <option value="ALL">All</option>
+          <option value="ALL">Tüm seviyeler</option>
           <option value="YDT">YDT kelimeleri</option>
           <option value="A1">A1</option>
           <option value="A2">A2</option>
@@ -1653,7 +1659,8 @@ const RoomView = ({ roomCode, users, username, isHost, setCurrentView, leaveRoom
 
 function App() {
   // 1. STATE & REFS
-  const [selectedLevel, setSelectedLevel] = useState("ALL");
+  // Kelime listesi seviyesi adresten gelir: /kelimeler/c1 → C1
+  const [selectedLevel, setSelectedLevel] = useState(() => viewForPath(window.location.pathname).wordLevel || "ALL");
   const [practiceLevel, setPracticeLevel] = useState("ALL");
   const [currentFavTab, setCurrentFavTab] = useState('words');
   const [customDeckWords, setCustomDeckWords] = useState(null);
@@ -1664,14 +1671,16 @@ function App() {
   const [siteInfoTab, setSiteInfoTab] = useState(() =>
     readInitialViewFromUrl() === "site-info" ? readSiteInfoTabFromUrl() : "features"
   );
-  useEffect(() => { applySeo(currentView, siteInfoTab); }, [currentView, siteInfoTab]);
+  // Adresi belirleyen alt seçim: bilgi sayfasında sekme, kelime listesinde seviye
+  const routeSub = currentView === "site-info" ? siteInfoTab : currentView === "word-list" ? selectedLevel : null;
+  useEffect(() => { applySeo(currentView, routeSub); }, [currentView, routeSub]);
 
   // Görünüm ↔ adres: her bölümün kendi adresi olur; geri/ileri tuşu ve yenileme çalışır.
   const urlSyncedOnce = useRef(false);
   useEffect(() => {
     const loc = window.location;
     if (loc.pathname.startsWith("/auth/")) return; // Google giriş dönüşü kendi yönlendirmesini yapar
-    const target = pathForView(currentView, siteInfoTab);
+    const target = pathForView(currentView, routeSub);
     if (!target) return; // admin, başka kullanıcının profili: adres değişmez
     if (!urlSyncedOnce.current) {
       // İlk açılış: eski/kısa adresi düzelt, giriş parametrelerini (?token=) koru
@@ -1680,7 +1689,7 @@ function App() {
       return;
     }
     if (loc.pathname !== target) window.history.pushState({}, "", target);
-  }, [currentView, siteInfoTab]);
+  }, [currentView, routeSub]);
   const [loadingWords, setLoadingWords] = useState(true);
   const [splashExiting, setSplashExiting] = useState(true);
   const [splashDone, setSplashDone] = useState(true); // Default to true for stability
@@ -2195,9 +2204,10 @@ function App() {
   // URL Popstate
   useEffect(() => {
     const onPop = () => {
-      const { view, siteInfoTab: tab } = viewForPath(window.location.pathname);
+      const { view, siteInfoTab: tab, wordLevel } = viewForPath(window.location.pathname);
       setCurrentView(view);
       if (tab) setSiteInfoTab(tab);
+      if (view === "word-list") setSelectedLevel(wordLevel || "ALL");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);

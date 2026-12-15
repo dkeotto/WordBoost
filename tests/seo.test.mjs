@@ -9,8 +9,10 @@ import {
   buildSitemap,
   buildRobots,
   escapeAttr,
+  wordListBody,
+  injectBody,
 } from '../ydt-kelime-pratigi/scripts/prerenderSeo.mjs';
-import { SEO_ROUTES, DEFAULT_SEO, sitemapEntries, seoForView, pathForView, viewForPath } from '../ydt-kelime-pratigi/src/seo/routes.js';
+import { SEO_ROUTES, DEFAULT_SEO, sitemapEntries, seoForView, pathForView, viewForPath, WORD_LEVELS } from '../ydt-kelime-pratigi/src/seo/routes.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const indexHtml = fs.readFileSync(path.join(here, '..', 'ydt-kelime-pratigi', 'index.html'), 'utf8');
@@ -73,8 +75,9 @@ test('her bölümün kendi adresi var ve adres aynı bölümü açar', () => {
   const shared = { room: 'room-menu' }; // aynı adresi paylaşır; yenileyince oda menüsü açılır
   const tabs = ['about', 'privacy', 'terms'];
   for (const [view, route] of Object.entries(SEO_ROUTES)) {
+    if (route.wordLevel) continue; // seviye sayfaları ayrı testte
     if (tabs.includes(view)) {
-      assert.deepStrictEqual(viewForPath(route.path), { view: 'site-info', siteInfoTab: view, known: true });
+      assert.deepStrictEqual(viewForPath(route.path), { view: 'site-info', siteInfoTab: view, wordLevel: null, known: true });
       assert.strictEqual(pathForView('site-info', view), route.path);
       continue;
     }
@@ -94,7 +97,7 @@ test('adres çözümleme: sondaki eğik çizgi, büyük harf, eski adresler ve b
   assert.strictEqual(viewForPath('/info').view, 'site-info');
   assert.strictEqual(viewForPath('/resim').view, 'draw-reveal');
   assert.strictEqual(viewForPath('/bilgi').siteInfoTab, 'features');
-  assert.deepStrictEqual(viewForPath('/yok-boyle-bir-sayfa'), { view: 'practice', siteInfoTab: null, known: false });
+  assert.deepStrictEqual(viewForPath('/yok-boyle-bir-sayfa'), { view: 'practice', siteInfoTab: null, wordLevel: null, known: false });
   assert.strictEqual(viewForPath('/').view, 'practice');
   assert.strictEqual(pathForView('admin'), null);
   assert.strictEqual(pathForView('public-profile'), null);
@@ -105,4 +108,37 @@ test('kişiye özel sayfalar site haritasına girmez', () => {
   const paths = sitemapEntries().map((r) => r.path);
   for (const p of ['/dashboard', '/favorites', '/wrong-words', '/profile', '/room']) assert.ok(!paths.includes(p), p);
   for (const p of ['/', '/test', '/kelimeler', '/synonyms', '/leaderboard', '/terms']) assert.ok(paths.includes(p), p);
+});
+
+test('kelime listesinin seviye sayfaları adres ↔ seviye olarak eşleşir', () => {
+  for (const lvl of WORD_LEVELS) {
+    const p = `/kelimeler/${lvl.toLowerCase()}`;
+    assert.strictEqual(pathForView('word-list', lvl), p);
+    assert.deepStrictEqual(viewForPath(p), { view: 'word-list', siteInfoTab: null, wordLevel: lvl, known: true });
+    assert.strictEqual(seoForView('word-list', lvl).path, p);
+    assert.ok(sitemapEntries().some((r) => r.path === p), p);
+  }
+  assert.strictEqual(pathForView('word-list', 'ALL'), '/kelimeler');
+  assert.strictEqual(viewForPath('/kelimeler/C1/').wordLevel, 'C1');
+  assert.strictEqual(viewForPath('/kelimeler').wordLevel, null);
+});
+
+test('seviye sayfasının JS\'siz içeriği yalnızca o seviyenin kelimelerini alfabetik ve güvenli yazar', () => {
+  const words = [
+    { term: 'zeal', meaning: 'şevk', level: 'C1', ydt: true },
+    { term: 'abide', meaning: '<b>uymak</b> & katlanmak', level: 'C1', ydt: false },
+    { term: 'cat', meaning: 'kedi', level: 'A1', ydt: false },
+  ];
+  const c1 = wordListBody(SEO_ROUTES['words-c1'], words);
+  assert.ok(c1.indexOf('abide') < c1.indexOf('zeal'));
+  assert.ok(!c1.includes('>cat<'));
+  assert.ok(c1.includes('&lt;b&gt;uymak&lt;/b&gt; &amp; katlanmak'));
+  assert.ok(c1.includes('<p>2 kelime.</p>'));
+  assert.ok(c1.includes('<a href="/kelimeler/a1">A1</a>') && c1.includes('<strong>C1</strong>'));
+  const ydt = wordListBody(SEO_ROUTES['words-ydt'], words);
+  assert.ok(ydt.includes('zeal') && !ydt.includes('abide'));
+  const all = wordListBody(SEO_ROUTES['word-list'], words);
+  assert.ok(!all.includes('<li>') && all.includes('href="/kelimeler/c2"'));
+  const html = injectBody(indexHtml, c1);
+  assert.ok(html.includes('<div id="root"><main'));
 });
