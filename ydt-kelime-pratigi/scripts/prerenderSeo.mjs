@@ -77,7 +77,7 @@ function main() {
 
   const written = [];
   for (const route of new Set(Object.values(SEO_ROUTES))) {
-    if (route.path === "/") continue;
+    if (route.path === "/" || route.index === false) continue;
     const dir = path.join(distDir, route.path.replace(/^\//, ""));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "index.html"), applyRouteHead(base, route));

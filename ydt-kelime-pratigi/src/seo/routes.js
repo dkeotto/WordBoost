@@ -16,9 +16,153 @@ export const DEFAULT_SEO = {
   priority: "1.0",
 };
 
-/** Uygulamadaki görünüm adı (currentView) → SEO bilgisi. */
+/**
+ * Uygulamadaki görünüm adı (currentView) → adres ve SEO bilgisi.
+ * `index: false` olanlar kişiye özeldir: adresleri vardır ama site haritasına
+ * girmez ve arama motorlarına "noindex" denir.
+ * Bilgi sayfasının sekmeleri (about, privacy, terms) kendi adreslerini alır.
+ */
 export const SEO_ROUTES = {
   practice: DEFAULT_SEO,
+  test: {
+    path: "/test",
+    title: "İngilizce Kelime Testi — YDT ve YDS | WordBoost",
+    description:
+      "Seviyene göre çoktan seçmeli İngilizce kelime testi çöz; doğru ve yanlışlarını gör, eksik kelimelerini tekrar et.",
+    changefreq: "weekly",
+    priority: "0.9",
+  },
+  synonyms: {
+    path: "/synonyms",
+    title: "Eş Anlamlı Kelimeler Testi — YDT Synonyms | WordBoost",
+    description:
+      "YDT ve YDS'de çıkan eş anlamlı (synonym) kelimeleri soru soru çalış: seviye seç, en yakın anlamı bul.",
+    changefreq: "weekly",
+    priority: "0.8",
+  },
+  "phrasal-verbs": {
+    path: "/phrasal-verbs",
+    title: "Phrasal Verb Testi — YDT ve YDS | WordBoost",
+    description:
+      "Sınavlarda sık çıkan phrasal verb'leri anlamlarıyla çalış; testlerle pekiştir, favorilerine ekle.",
+    changefreq: "weekly",
+    priority: "0.8",
+  },
+  speaking: {
+    path: "/speaking",
+    title: "İngilizce Konuşma Pratiği — Telaffuz | WordBoost",
+    description:
+      "Kelimeleri dinle, sesli söyle ve telaffuzunu geliştir: kelime, eş anlamlı ve phrasal verb modlarıyla konuşma pratiği.",
+    changefreq: "monthly",
+    priority: "0.7",
+  },
+  "matching-game": {
+    path: "/matching",
+    title: "Kelime Eşleştirme Oyunu — İngilizce Türkçe | WordBoost",
+    description:
+      "İngilizce kelimeleri Türkçe anlamlarıyla eşleştir; süreye karşı oyna, kelime hazineni eğlenerek geliştir.",
+    changefreq: "monthly",
+    priority: "0.7",
+  },
+  "draw-reveal": {
+    path: "/draw",
+    title: "Çiz ve Bul — İngilizce Kelime Oyunu | WordBoost",
+    description:
+      "Arkadaşlarınızla çizerek İngilizce kelime tahmin edin: eğlenceli, çok oyunculu kelime oyunu.",
+    changefreq: "monthly",
+    priority: "0.6",
+  },
+  "word-list": {
+    path: "/kelimeler",
+    title: "YDT ve YDS Kelime Listesi — Anlamlarıyla | WordBoost",
+    description:
+      "YDT ve YDS için İngilizce kelime listesi: Türkçe anlamlar, seviyeler ve sesli telaffuz, alfabetik ve aranabilir.",
+    changefreq: "weekly",
+    priority: "0.9",
+  },
+  "synonyms-list": {
+    path: "/kelimeler/synonyms",
+    title: "Eş Anlamlı Kelimeler Listesi — YDT Synonyms | WordBoost",
+    description:
+      "YDT ve YDS'de sık çıkan eş anlamlı kelime çiftlerinin listesi; ara, dinle ve favorilerine ekle.",
+    changefreq: "monthly",
+    priority: "0.8",
+  },
+  "phrasal-list": {
+    path: "/kelimeler/phrasal",
+    title: "Phrasal Verbs Listesi — Anlamlarıyla | WordBoost",
+    description:
+      "YDT ve YDS için phrasal verb listesi: Türkçe anlamları ve örnekleriyle, aranabilir ve sesli.",
+    changefreq: "monthly",
+    priority: "0.8",
+  },
+  "ai-writing": {
+    path: "/ai-writing",
+    title: "Yapay Zekâ ile İngilizce Yazma — WordBoost",
+    description:
+      "Yapay zekâ ile İngilizce paragraf yaz, metnini netleştir, kısalt ya da daha doğal hâle getir.",
+    changefreq: "monthly",
+    priority: "0.6",
+  },
+  "ai-chat": {
+    path: "/ai-chat",
+    title: "Yapay Zekâ ile İngilizce Sohbet — WordBoost",
+    description:
+      "Yapay zekâ ile İngilizce sohbet ederek pratik yap; kelime, dilbilgisi ve sınav sorularını sor.",
+    changefreq: "monthly",
+    priority: "0.6",
+  },
+  leaderboard: {
+    path: "/leaderboard",
+    title: "Liderlik Tablosu — WordBoost",
+    description: "WordBoost'ta en çok kelime çalışanlar: seriler, puanlar ve kullanıcı arama.",
+    changefreq: "daily",
+    priority: "0.5",
+  },
+  dashboard: {
+    path: "/dashboard",
+    title: "İlerleme Paneli — WordBoost",
+    description: "Günlük hedefin, aktivite haritan ve haftalık başarın tek ekranda.",
+    index: false,
+  },
+  favorites: {
+    path: "/favorites",
+    title: "Favorilerim — WordBoost",
+    description: "Favorilere eklediğin kelimeler, eş anlamlılar ve phrasal verb'ler.",
+    index: false,
+  },
+  "wrong-words": {
+    path: "/wrong-words",
+    title: "Yanlış Yaptığım Kelimeler — WordBoost",
+    description: "Testlerde yanlış yaptığın kelimeleri tekrar et.",
+    index: false,
+  },
+  profile: {
+    path: "/profile",
+    title: "Profilim — WordBoost",
+    description: "Profil bilgilerin, rozetlerin ve istatistiklerin.",
+    index: false,
+  },
+  "room-menu": {
+    path: "/room",
+    title: "Oda Oluştur veya Katıl — WordBoost",
+    description: "Arkadaşlarınla aynı odada kelime çalış.",
+    index: false,
+  },
+  room: {
+    path: "/room",
+    title: "Oda — WordBoost",
+    description: "Arkadaşlarınla aynı odada kelime çalış.",
+    index: false,
+  },
+  classroom: {
+    path: "/classroom",
+    title: "Öğretmenler için Sınıf — WordBoost",
+    description:
+      "Öğrencilerinizi sınıfa davet edin, kelime ödevleri verin ve her öğrencinin ilerlemesini tek panelden takip edin.",
+    changefreq: "monthly",
+    priority: "0.7",
+  },
   pricing: {
     path: "/pricing",
     title: "Fiyatlandırma — WordBoost Premium, AI+ ve Sınıf Planları",
@@ -35,21 +179,12 @@ export const SEO_ROUTES = {
     changefreq: "monthly",
     priority: "0.7",
   },
-  classroom: {
-    path: "/classroom",
-    title: "Öğretmenler için Sınıf — WordBoost",
-    description:
-      "Öğrencilerinizi sınıfa davet edin, kelime ödevleri verin ve her öğrencinin ilerlemesini tek panelden takip edin.",
-    changefreq: "monthly",
-    priority: "0.7",
-  },
-  "draw-reveal": {
-    path: "/draw",
-    title: "Çiz ve Bul — İngilizce Kelime Oyunu | WordBoost",
-    description:
-      "Arkadaşlarınızla çizerek İngilizce kelime tahmin edin: eğlenceli, çok oyunculu kelime oyunu.",
-    changefreq: "monthly",
-    priority: "0.6",
+  about: {
+    path: "/about",
+    title: "Hakkımızda — WordBoost",
+    description: "WordBoost'u kimler, neden yapıyor: YDT ve YDS'ye hazırlananlar için ücretsiz kelime pratiği.",
+    changefreq: "yearly",
+    priority: "0.4",
   },
   privacy: {
     path: "/privacy",
@@ -67,19 +202,56 @@ export const SEO_ROUTES = {
   },
 };
 
-export function seoForView(view) {
-  return SEO_ROUTES[view] || DEFAULT_SEO;
+/** Bilgi sayfasının sekmeleri; ilki (features) /bilgi adresini kullanır. */
+export const SITE_INFO_TABS = ["features", "about", "privacy", "terms"];
+
+/** Eski veya kısa adresler → asıl adres. */
+const PATH_ALIASES = { "/info": "/bilgi", "/resim": "/draw" };
+
+/** Görünüm + bilgi sekmesi → SEO_ROUTES anahtarı. */
+export function routeKey(view, siteInfoTab) {
+  if (view === "site-info" && siteInfoTab && siteInfoTab !== "features" && SITE_INFO_TABS.includes(siteInfoTab)) {
+    return siteInfoTab;
+  }
+  return view;
+}
+
+export function seoForView(view, siteInfoTab) {
+  return SEO_ROUTES[routeKey(view, siteInfoTab)] || DEFAULT_SEO;
+}
+
+/** Görünümün adresi; adresi olmayan görünümler (admin, başka kullanıcının profili) için null. */
+export function pathForView(view, siteInfoTab) {
+  const route = SEO_ROUTES[routeKey(view, siteInfoTab)];
+  return route ? route.path : null;
+}
+
+/**
+ * Adres → { view, siteInfoTab, known }. Bilinmeyen adres ana sayfaya düşer (known: false).
+ * Aynı adresi paylaşan görünümlerde ilk tanımlanan kazanır (/room → room-menu).
+ */
+export function viewForPath(pathname) {
+  let p = (pathname || "/").replace(/\/+$/, "") || "/";
+  p = p.toLowerCase();
+  p = PATH_ALIASES[p] || p;
+  for (const [key, route] of Object.entries(SEO_ROUTES)) {
+    if (route.path !== p) continue;
+    if (SITE_INFO_TABS.includes(key)) return { view: "site-info", siteInfoTab: key, known: true };
+    if (key === "site-info") return { view: "site-info", siteInfoTab: "features", known: true };
+    return { view: key, siteInfoTab: null, known: true };
+  }
+  return { view: "practice", siteInfoTab: null, known: false };
 }
 
 export function canonicalUrl(path) {
   return path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`;
 }
 
-/** Sitemap'e girecek benzersiz adresler (aynı path bir kez). */
+/** Sitemap'e girecek benzersiz, herkese açık adresler (aynı path bir kez). */
 export function sitemapEntries() {
   const seen = new Set();
   return Object.values(SEO_ROUTES).filter((r) => {
-    if (seen.has(r.path)) return false;
+    if (r.index === false || seen.has(r.path)) return false;
     seen.add(r.path);
     return true;
   });
