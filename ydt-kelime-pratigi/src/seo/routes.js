@@ -16,6 +16,46 @@ export const DEFAULT_SEO = {
   priority: "1.0",
 };
 
+/** Kelime listesinin seviye/kategori sayfaları: /kelimeler/ydt, /kelimeler/a1 … /kelimeler/c2. */
+export const WORD_LEVELS = ["YDT", "A1", "A2", "B1", "B2", "C1", "C2"];
+
+const LEVEL_TEXT = {
+  A1: ["A1 İngilizce Kelimeler — Başlangıç Seviyesi Listesi", "başlangıç (A1) seviyesindeki"],
+  A2: ["A2 İngilizce Kelimeler — Temel Seviye Listesi", "temel (A2) seviyedeki"],
+  B1: ["B1 İngilizce Kelimeler — Orta Seviye Listesi", "orta (B1) seviyedeki"],
+  B2: ["B2 İngilizce Kelimeler — Orta Üstü Seviye Listesi", "orta üstü (B2) seviyedeki"],
+  C1: ["C1 İngilizce Kelimeler — İleri Seviye Listesi", "ileri (C1) seviyedeki"],
+  C2: ["C2 İngilizce Kelimeler — Üst Düzey Listesi", "üst düzey (C2)"],
+};
+
+export const WORD_LEVEL_ROUTES = Object.fromEntries(
+  WORD_LEVELS.map((lvl) => [
+    `words-${lvl.toLowerCase()}`,
+    lvl === "YDT"
+      ? {
+          path: "/kelimeler/ydt",
+          title: "YDT Kelimeleri — Sınavda Çıkan İngilizce Kelimeler | WordBoost",
+          description:
+            "YDT ve YDS sınavlarında çıkan İngilizce kelimelerin Türkçe anlamlı listesi; seviyeleriyle, aranabilir ve sesli.",
+          heading: "YDT Kelimeleri",
+          lead: "YDT ve YDS kaynaklarında geçen İngilizce kelimeler, Türkçe anlamlarıyla.",
+          wordLevel: "YDT",
+          changefreq: "weekly",
+          priority: "0.9",
+        }
+      : {
+          path: `/kelimeler/${lvl.toLowerCase()}`,
+          title: `${LEVEL_TEXT[lvl][0]} | WordBoost`,
+          description: `YDT ve YDS'ye hazırlananlar için ${LEVEL_TEXT[lvl][1]} İngilizce kelimeler: Türkçe anlamları ve ipuçlarıyla liste.`,
+          heading: `${lvl} Seviyesi İngilizce Kelimeler`,
+          lead: `CEFR ${lvl} seviyesindeki İngilizce kelimeler, Türkçe anlamlarıyla.`,
+          wordLevel: lvl,
+          changefreq: "monthly",
+          priority: "0.8",
+        },
+  ])
+);
+
 /**
  * Uygulamadaki görünüm adı (currentView) → adres ve SEO bilgisi.
  * `index: false` olanlar kişiye özeldir: adresleri vardır ama site haritasına
@@ -80,6 +120,7 @@ export const SEO_ROUTES = {
     changefreq: "weekly",
     priority: "0.9",
   },
+  ...WORD_LEVEL_ROUTES,
   "synonyms-list": {
     path: "/kelimeler/synonyms",
     title: "Eş Anlamlı Kelimeler Listesi — YDT Synonyms | WordBoost",
@@ -208,26 +249,28 @@ export const SITE_INFO_TABS = ["features", "about", "privacy", "terms"];
 /** Eski veya kısa adresler → asıl adres. */
 const PATH_ALIASES = { "/info": "/bilgi", "/resim": "/draw" };
 
-/** Görünüm + bilgi sekmesi → SEO_ROUTES anahtarı. */
-export function routeKey(view, siteInfoTab) {
-  if (view === "site-info" && siteInfoTab && siteInfoTab !== "features" && SITE_INFO_TABS.includes(siteInfoTab)) {
-    return siteInfoTab;
-  }
+/**
+ * Görünüm + alt seçim → SEO_ROUTES anahtarı.
+ * Alt seçim: bilgi sayfasında sekme (about, privacy, terms), kelime listesinde seviye (YDT, A1 … C2).
+ */
+export function routeKey(view, sub) {
+  if (view === "site-info" && sub && sub !== "features" && SITE_INFO_TABS.includes(sub)) return sub;
+  if (view === "word-list" && sub && WORD_LEVELS.includes(sub)) return `words-${sub.toLowerCase()}`;
   return view;
 }
 
-export function seoForView(view, siteInfoTab) {
-  return SEO_ROUTES[routeKey(view, siteInfoTab)] || DEFAULT_SEO;
+export function seoForView(view, sub) {
+  return SEO_ROUTES[routeKey(view, sub)] || DEFAULT_SEO;
 }
 
 /** Görünümün adresi; adresi olmayan görünümler (admin, başka kullanıcının profili) için null. */
-export function pathForView(view, siteInfoTab) {
-  const route = SEO_ROUTES[routeKey(view, siteInfoTab)];
+export function pathForView(view, sub) {
+  const route = SEO_ROUTES[routeKey(view, sub)];
   return route ? route.path : null;
 }
 
 /**
- * Adres → { view, siteInfoTab, known }. Bilinmeyen adres ana sayfaya düşer (known: false).
+ * Adres → { view, siteInfoTab, wordLevel, known }. Bilinmeyen adres ana sayfaya düşer (known: false).
  * Aynı adresi paylaşan görünümlerde ilk tanımlanan kazanır (/room → room-menu).
  */
 export function viewForPath(pathname) {
@@ -236,11 +279,12 @@ export function viewForPath(pathname) {
   p = PATH_ALIASES[p] || p;
   for (const [key, route] of Object.entries(SEO_ROUTES)) {
     if (route.path !== p) continue;
-    if (SITE_INFO_TABS.includes(key)) return { view: "site-info", siteInfoTab: key, known: true };
-    if (key === "site-info") return { view: "site-info", siteInfoTab: "features", known: true };
-    return { view: key, siteInfoTab: null, known: true };
+    if (SITE_INFO_TABS.includes(key)) return { view: "site-info", siteInfoTab: key, wordLevel: null, known: true };
+    if (key === "site-info") return { view: "site-info", siteInfoTab: "features", wordLevel: null, known: true };
+    if (route.wordLevel) return { view: "word-list", siteInfoTab: null, wordLevel: route.wordLevel, known: true };
+    return { view: key, siteInfoTab: null, wordLevel: null, known: true };
   }
-  return { view: "practice", siteInfoTab: null, known: false };
+  return { view: "practice", siteInfoTab: null, wordLevel: null, known: false };
 }
 
 export function canonicalUrl(path) {
