@@ -1,0 +1,118 @@
+{
+  "_doc": "Çekimli tekrarlar (kökü listede olan -s/-ed/-ing biçimleri) varsayılan olarak çıkarılır. 'keep' içindekiler kendi anlamı olan ayrı sözcüklerdir; anlamları burada düzeltilir. 'toSingular' içindekiler tekili listede olmayan çoğullardır: tekile çevrilir.",
+  "keep": {
+    "according": "göre (according to: -e göre)",
+    "acting": "oyunculuk; vekil, geçici olarak görev yapan",
+    "based": "dayalı, temelli; merkezli (based on: -e dayanan)",
+    "belonging": "aidiyet, bir yere ait olma",
+    "blessed": "kutsal, mübarek; şanslı",
+    "dogged": "inatçı, azimli",
+    "disposed": "eğilimli, istekli",
+    "engaging": "ilgi çekici, cana yakın",
+    "entitled": "hak sahibi; başlıklı, adlı",
+    "exacting": "titiz, çok emek isteyen",
+    "heated": "hararetli, ateşli; ısıtılmış",
+    "loving": "sevgi dolu, şefkatli",
+    "undertaking": "girişim, üstlenilen iş",
+    "upsetting": "üzücü, can sıkıcı",
+    "gathering": "toplantı, toplanma",
+    "offering": "sunu, teklif; bağış",
+    "findings": "bulgular (araştırma sonuçları)",
+    "circumstances": "koşullar, şartlar",
+    "affairs": "işler, meseleler",
+    "arts": "sanat dalları; (the arts) güzel sanatlar",
+    "authorities": "yetkililer, yetkili makamlar",
+    "terms": "şartlar, koşullar; (in terms of) ... bakımından",
+    "holdings": "varlıklar, hisseler",
+    "born": "doğmuş (be born: doğmak)",
+    "obliged": "yükümlü, mecbur; minnettar",
+    "obsessed": "takıntılı",
+    "overwhelmed": "bunalmış, altında ezilmiş",
+    "restricted": "kısıtlı, sınırlı",
+    "supposed": "sözde, varsayılan (be supposed to: -mesi gerekmek)",
+    "troops": "askerler, birlikler",
+    "noodles": "erişte",
+    "emerging": "yeni ortaya çıkan, gelişmekte olan",
+    "committed": "kararlı, kendini adamış",
+    "equipped": "donanımlı, donatılmış",
+    "wounded": "yaralı",
+    "established": "köklü, yerleşik; kanıtlanmış",
+    "informed": "bilgili, bilinçli (informed decision: bilinçli karar)",
+    "drawn": "çizilmiş, çekilmiş; (yüz) yorgun, bitkin görünen",
+    "non": "-sız, -olmayan (ön ek: non-smoking, non-profit)"
+  },
+  "toSingular": {
+    "followers": [
+      "follower",
+      "takipçi, taraftar"
+    ],
+    "investors": [
+      "investor",
+      "yatırımcı"
+    ],
+    "jurors": [
+      "juror",
+      "jüri üyesi"
+    ],
+    "manufacturers": [
+      "manufacturer",
+      "üretici, imalatçı"
+    ],
+    "neurons": [
+      "neuron",
+      "nöron, sinir hücresi"
+    ],
+    "nutrients": [
+      "nutrient",
+      "besin maddesi, besin ögesi"
+    ],
+    "organisms": [
+      "organism",
+      "organizma, canlı"
+    ],
+    "politicians": [
+      "politician",
+      "politikacı, siyasetçi"
+    ],
+    "readers": [
+      "reader",
+      "okur, okuyucu"
+    ],
+    "researchers": [
+      "researcher",
+      "araştırmacı"
+    ],
+    "skills": [
+      "skill",
+      "beceri, yetenek"
+    ],
+    "soldiers": [
+      "soldier",
+      "asker"
+    ],
+    "villagers": [
+      "villager",
+      "köylü"
+    ],
+    "offenders": [
+      "offender",
+      "suçlu, kural ihlal eden kişi"
+    ],
+    "kilograms": [
+      "kilogram",
+      "kilogram"
+    ],
+    "kilometers": [
+      "kilometer",
+      "kilometre"
+    ],
+    "kilometres": [
+      "kilometre",
+      "kilometre"
+    ],
+    "kilos": [
+      "kilo",
+      "kilo, kilogram"
+    ]
+  }
+}

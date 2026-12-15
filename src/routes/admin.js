@@ -753,7 +753,7 @@ router.get('/admin/word-quality', requireAdmin, async (req, res) => {
 
 router.post('/admin/words', requireAdmin, async (req, res) => {
   try {
-    const { term, meaning, hint, example, level } = req.body;
+    const { term, meaning, hint, example, level, ydt } = req.body;
     if (!term || !meaning) {
       return res.status(400).json({ error: 'term ve meaning zorunlu' });
     }
@@ -763,7 +763,8 @@ router.post('/admin/words', requireAdmin, async (req, res) => {
       meaning: String(meaning).trim(),
       hint: hint ? String(hint) : '',
       example: example ? String(example) : '',
-      level: lv
+      level: lv,
+      ydt: ydt === true || ydt === 'true'
     });
     res.json({ ok: true, word: doc });
   } catch (e) {
@@ -788,13 +789,14 @@ router.post('/admin/words/import', requireAdmin, async (req, res) => {
     const hasHeader =
       header.includes('term') && header.includes('meaning');
     let start = 0;
-    let col = { term: 0, meaning: 1, hint: 2, example: 3, level: 4 };
+    let col = { term: 0, meaning: 1, hint: 2, example: 3, level: 4, ydt: 5 };
     if (hasHeader) {
       col.term = header.indexOf('term');
       col.meaning = header.indexOf('meaning');
       col.hint = header.indexOf('hint');
       col.example = header.indexOf('example');
       col.level = header.indexOf('level');
+      col.ydt = header.indexOf('ydt');
       start = 1;
     }
     let inserted = 0;
@@ -812,13 +814,16 @@ router.post('/admin/words/import', requireAdmin, async (req, res) => {
       const example = col.example >= 0 ? cells[col.example] || '' : '';
       let level = col.level >= 0 ? cells[col.level] || 'B1' : 'B1';
       if (!['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(level)) level = 'B1';
+      const ydtCell = col.ydt >= 0 ? String(cells[col.ydt] || '').trim().toLowerCase() : '';
+      const ydt = ['1', 'true', 'evet', 'yes', 'ydt'].includes(ydtCell);
       try {
         await Word.create({
           term: term.trim(),
           meaning: meaning.trim(),
           hint: String(hint).trim(),
           example: String(example).trim(),
-          level
+          level,
+          ydt
         });
         inserted++;
       } catch (e) {
@@ -859,6 +864,8 @@ router.get("/admin/words", requireAdmin, async (req, res) => {
     if (["A1", "A2", "B1", "B2", "C1", "C2"].includes(level)) {
       conditions.push({ level });
     }
+    if (req.query.ydt === "1" || req.query.ydt === "true") conditions.push({ ydt: true });
+    else if (req.query.ydt === "0" || req.query.ydt === "false") conditions.push({ ydt: { $ne: true } });
     const filter = conditions.length ? { $and: conditions } : {};
 
     const skip = (page - 1) * limit;
@@ -896,6 +903,8 @@ router.patch("/admin/words/:id", requireAdmin, async (req, res) => {
     const example = req.body?.example != null ? String(req.body.example).trim() : undefined;
     const levelRaw = req.body?.level != null ? String(req.body.level).trim().toUpperCase() : undefined;
     const level = ["A1", "A2", "B1", "B2", "C1", "C2"].includes(levelRaw) ? levelRaw : undefined;
+    const ydtRaw = req.body?.ydt;
+    const ydt = ydtRaw === true || ydtRaw === "true" ? true : ydtRaw === false || ydtRaw === "false" ? false : undefined;
 
     const patch = {};
     if (term !== undefined) patch.term = term;
@@ -903,6 +912,7 @@ router.patch("/admin/words/:id", requireAdmin, async (req, res) => {
     if (hint !== undefined) patch.hint = hint;
     if (example !== undefined) patch.example = example;
     if (level !== undefined) patch.level = level;
+    if (ydt !== undefined) patch.ydt = ydt;
 
     if (Object.keys(patch).length === 0) return res.status(400).json({ error: "no_changes" });
     if (patch.term !== undefined && !patch.term) return res.status(400).json({ error: "term_required" });

@@ -11,6 +11,8 @@ const WordSchema = new mongoose.Schema({
     enum: ["A1", "A2", "B1", "B2", "C1", "C2"],
     default: "B1",
   },
+  /** YDT/YDS sınavlarında çıkan veya kaynak listelerinde geçen kelime */
+  ydt: { type: Boolean, default: false, index: true },
 }, { timestamps: true });
 
 /** Kelime bazli bilinmiyor / bildim sayaclari (admin analizi) */

@@ -49,13 +49,18 @@ export const sanitizeWordList = (rawWords) => {
       hint: normalizeText(item.hint),
       example: normalizeText(item.example),
       level: LEVELS.has(item.level) ? item.level : "B1",
+      ydt: item.ydt === true,
     };
 
     if (!word.meaning) continue;
 
+    // Düzeltmeler yalnızca eski (kürasyon öncesi) veriye uygulanır; kürasyondan geçmiş
+    // kelimelerde "ydt" alanı vardır ve anlamları zaten düzeltilmiştir.
     const corrKey = fixedTerm.toLowerCase();
-    const corr =
-      WORD_MEANING_CORRECTIONS[corrKey] ?? WORD_MEANING_CORRECTIONS[termKeyRaw];
+    const curated = typeof item.ydt === "boolean";
+    const corr = curated
+      ? undefined
+      : WORD_MEANING_CORRECTIONS[corrKey] ?? WORD_MEANING_CORRECTIONS[termKeyRaw];
     if (typeof corr === "string" && corr.trim()) {
       word.meaning = normalizeText(corr);
     }

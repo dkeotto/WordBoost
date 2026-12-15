@@ -12,7 +12,7 @@ router.get('/words', async (req, res) => {
     console.log("Fetching words...");
     // Sadece practice/list için gerekli alanları çekiyoruz.
     const words = await Word.find()
-      .select('term meaning hint example level')
+      .select('term meaning hint example level ydt')
       .lean()
       .sort({ term: 1 })
       .maxTimeMS(5000);

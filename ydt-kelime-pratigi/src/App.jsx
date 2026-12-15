@@ -272,6 +272,7 @@ const WordListView = ({
           onChange={(e)=>setSelectedLevel(e.target.value)}
         >
           <option value="ALL">All</option>
+          <option value="YDT">YDT kelimeleri</option>
           <option value="A1">A1</option>
           <option value="A2">A2</option>
           <option value="B1">B1</option>
@@ -1760,7 +1761,9 @@ function App() {
   const practiceWords = useMemo(() => {
     if (customDeckWords && customDeckWords.length > 0) return [...customDeckWords].sort(() => Math.random() - 0.5);
     let filtered = words;
-    if (practiceLevel !== "ALL" && practiceLevel !== "CUSTOM") {
+    if (practiceLevel === "YDT") {
+      filtered = words.filter(w => w.ydt === true);
+    } else if (practiceLevel !== "ALL" && practiceLevel !== "CUSTOM") {
       if (practiceLevel.includes("-")) {
         const lvls = practiceLevel === "A1-A2" ? ["A1","A2"] : practiceLevel === "B1-B2" ? ["B1","B2"] : practiceLevel === "B1-C2" ? ["B1","B2","C1","C2"] : ["C1","C2"];
         filtered = words.filter(w => lvls.includes(w.level));
@@ -1773,7 +1776,8 @@ function App() {
   const uniqueWords = useMemo(() => [...new Map(words.map(w => [w.term, w])).values()], [words]);
   const filteredWords = useMemo(() => {
     let res = uniqueWords;
-    if (selectedLevel !== "ALL") res = res.filter(w => w.level === selectedLevel);
+    if (selectedLevel === "YDT") res = res.filter(w => w.ydt === true);
+    else if (selectedLevel !== "ALL") res = res.filter(w => w.level === selectedLevel);
     if (searchTerm) {
       const s = searchTerm.toLowerCase();
       res = res.filter(w => w.term.toLowerCase().includes(s) || w.meaning.toLowerCase().includes(s));
