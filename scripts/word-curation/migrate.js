@@ -1,5 +1,5 @@
 /**
- * Canlı Word koleksiyonunu words_fixed.js ile güvenli biçimde eşitler.
+ * Canlı Word koleksiyonunu data/words.js ile güvenli biçimde eşitler.
  *
  *   node scripts/word-curation/migrate.js --snapshot <dump.json>            # dry-run (yazmaz)
  *   node scripts/word-curation/migrate.js --snapshot <dump.json> --apply    # önce yedek alır, sonra yazar
@@ -21,7 +21,7 @@ const same = (a, b) => FIELDS.every((f) => String(a[f] ?? '') === String(b[f] ??
 /**
  * Saf planlama: hangi kelime güncellenecek, eklenecek, silinecek, korunacak.
  * dbDocs/snapshotDocs: { _id, term, meaning, hint, example, level, ydt? }
- * target: words_fixed.js dizisi; renamed: [{ from, to }]
+ * target: data/words.js dizisi; renamed: [{ from, to }]
  */
 function plan(dbDocs, snapshotDocs, target, renamed = []) {
   const snap = new Map(snapshotDocs.map((d) => [String(d._id), d]));
@@ -83,7 +83,7 @@ async function main() {
   if (!process.env.MONGO_URI) throw new Error('MONGO_URI tanımlı değil');
 
   const snapshot = JSON.parse(fs.readFileSync(snapshotFile, 'utf8'));
-  const target = require(path.join(ROOT, 'words_fixed.js'));
+  const target = require(path.join(ROOT, 'data', 'words.js'));
   const report = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'word-curation', 'report.json'), 'utf8'));
 
   await mongoose.connect(process.env.MONGO_URI);

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { plan } = require('../scripts/word-curation/migrate');
-const words = require('../words_fixed');
+const words = require('../data/words');
 
 const doc = (id, term, extra = {}) => ({ _id: id, term, meaning: 'm', hint: 'h', example: 'e', level: 'B1', ...extra });
 
@@ -34,7 +34,7 @@ test('kürasyon: dökümden sonra admin tarafından düzenlenen veya eklenen kel
   assert.strictEqual(p.inserts.length, 0);
 });
 
-test('words_fixed.js: her kelimenin anlamı, örneği, geçerli seviyesi ve ydt işareti var', () => {
+test('data/words.js: her kelimenin anlamı, örneği, geçerli seviyesi ve ydt işareti var', () => {
   const levels = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
   for (const w of words) {
     assert.ok(w.term && w.meaning && w.hint && w.example, `eksik alan: ${w.term}`);

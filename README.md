@@ -1,95 +1,76 @@
-# YDT (WordBoost-like) – Full-stack SaaS
+<div align="center">
 
-Backend: Node.js + Express + MongoDB (Mongoose)  
-Frontend: React + Vite
+<img src="ydt-kelime-pratigi/public/wordboost-logo.png" alt="WordBoost" width="96" />
 
-## Üretim sitesi
+# WordBoost
 
-- **Canlı adres:** [https://wordboost.com.tr/](https://wordboost.com.tr/)
-- **Railway (Express):** `FRONTEND_URL=https://wordboost.com.tr` — Google OAuth dönüşü ve e-posta bağlantıları için zorunlu.
-- **Vercel:** Custom domain `wordboost.com.tr` → bu proje; `BACKEND_URL` Railway kök URL’i olmalı.
-- **Google OAuth:** Yetkili yönlendirme URI → `https://wordboost.com.tr/api/auth/google/callback` (bkz. `ydt-kelime-pratigi/VERCEL.md`).
+**YDT ve YDS için İngilizce kelime pratiği**
 
-## Local development
+[wordboost.com.tr](https://wordboost.com.tr) · [Özellikler](#özellikler) · [Yerelde çalıştırma](#yerelde-çalıştırma) · [Yayın](#yayın)
 
-### 1) Backend
+</div>
 
-- Copy `.env.example` to `.env` and fill values.
-- Run:
+---
 
-```bash
-npm install
-npm start
+## Özellikler
+
+- **Kelime kartları:** 7.000+ kelime, CEFR seviyesi ve YDT işaretiyle; Türkçe anlam, ipucu ve örnek cümle
+- **Test ve oyunlar:** çoktan seçmeli test, eşleştirme, resim açma, eş anlamlı ve phrasal verb soruları
+- **Konuşma pratiği:** kelimeleri dinleyip sesli alıştırma
+- **Yapay zekâ:** yazım modu ve sohbet
+- **İlerleme:** günlük hedef, aktivite haritası, yanlış yapılan kelimeler, liderlik tablosu
+- **Sınıf:** öğretmenler için sınıf kodu, toplu öğrenci ekleme ve sınıf analizi
+- **Her cihazda:** telefon, tablet, bilgisayar ve akıllı tahtaya uyumlu arayüz
+
+## Proje yapısı
+
+```
+├── server.js              API sunucusunun girişi (Express + Socket.IO)
+├── src/                   API: rotalar, modeller, yardımcılar
+├── data/                  Kelime verisi (words.js) ve kürasyon girdileri
+├── scripts/               Bakım betikleri (kelime derleme, göç, tohumlama, kontroller)
+├── tests/                 API testleri (node --test)
+├── docs/                  Yayın, e-posta ve yol haritası notları
+└── ydt-kelime-pratigi/    Web uygulaması (React + Vite)
 ```
 
-Backend health: `GET /api/health`
+## Yerelde çalıştırma
 
-### 2) Frontend
+Gerekenler: Node.js 20+ ve bir MongoDB bağlantısı.
 
 ```bash
+# 1) API sunucusu
+cp .env.example .env        # değerleri doldurun
+npm install
+npm run words:seed          # yalnızca boş bir veritabanı için
+npm start                   # http://localhost:3000/api/health
+
+# 2) Web uygulaması (ayrı bir terminalde)
 cd ydt-kelime-pratigi
 npm install
-npm run dev
+npm run dev                 # http://localhost:5173
 ```
 
-### Public pages (Paddle doğrulama)
+| Komut | Ne yapar |
+| --- | --- |
+| `npm test` | API testlerini çalıştırır |
+| `npm run check` | Tüm sunucu dosyalarının söz dizimini denetler |
+| `npm run data:validate` | Kelime verisini doğrular |
+| `npm run words:build` | `data/words.js` dosyasını kürasyon girdilerinden üretir ([ayrıntı](data/word-curation/README.md)) |
+| `npm run words:migrate` | Canlı veritabanını `data/words.js` ile eşitler (önce deneme, sonra `--apply`) |
 
-Canlı sitede şu yollar çalışmalı (SPA: tüm route’lar `index.html`’e düşmeli):
+## Yayın
 
-- `https://wordboost.com.tr/pricing` — fiyatlandırma
-- `https://wordboost.com.tr/terms` — kullanım şartları
-- `https://wordboost.com.tr/privacy` — gizlilik
+| Parça | Nerede | Not |
+| --- | --- | --- |
+| Web uygulaması | Vercel | Kök klasör `ydt-kelime-pratigi`; `/api/*` istekleri API'ye aktarılır ([ayrıntı](docs/deploy-vercel.md)) |
+| API sunucusu | Railway | `nixpacks.toml` ile derlenir, `node server.js` ile çalışır |
+| Veritabanı | MongoDB | |
 
-Yerel geliştirmede Vite bu üç path için `index.html` döndürür.
+`main` dalına yapılan her birleştirme canlıya çıkar. Her PR'da GitHub Actions; derleme, testler ve gizli anahtar taramasını çalıştırır.
 
-## Key features (production-ready)
+Ortam değişkenleri `.env.example` ve `ydt-kelime-pratigi/.env.example` dosyalarında açıklanmıştır. Gerçek anahtarlar yalnızca Railway/Vercel ayarlarında durur, depoya eklenmez. Ödeme, yapay zekâ, reklam ve sınıf servislerinin ayrıntıları: [docs/backend.md](docs/backend.md) · E-posta: [docs/email.md](docs/email.md)
 
-### Billing (Paddle Billing, hosted checkout)
+## Güvenlik ve lisans
 
-- **Plans endpoint**: `GET /api/billing/plans`
-- **Checkout link** (auth): `POST /api/billing/paddle/portal-link` → `{ url }`
-- **Webhook**: `POST /api/billing/paddle/webhook` (raw body + HMAC signature)
-- Premium/entitlement info is exposed via `GET /api/me`.
-
-Required env:
-- `PADDLE_ENV` (`sandbox` | `live`)
-- `PADDLE_API_KEY` (server-side; never commit)
-- `PADDLE_WEBHOOK_SECRET`
-- `PADDLE_PRICE_IDS` — one-line JSON: `aiPlus`, `premium`, `classroom` tiers with `priceId` (`pri_…`), `label`, `description`, `features`, and `entitlements` (see `paddle-price-ids.sample.json` in this folder). Copy the minified JSON into Railway Variables. **Price IDs are not secret tokens**, but keep them out of git if you prefer a repo without live catalog data.
-
-Frontend (`ydt-kelime-pratigi/.env`, optional for embedded Paddle.js): `VITE_PADDLE_CLIENT_TOKEN` (must match the same environment as the API key, e.g. `live_…` with `PADDLE_ENV=live`).
-
-**Entitlements:** `aiPlus` → `entitlements.aiPlus` (lifetime AI Mode, no daily cap); subscription webhooks set `premiumUntil` for `premium` / `classroom`; classroom tier allows quantity (seats).
-
-### AI Mode (Anthropic, streaming SSE + usage tracking)
-
-- **Streaming generation**: `POST /api/ai/write/stream` (SSE)
-- **Streaming rewrite**: `POST /api/ai/rewrite/stream` (SSE)
-- Daily free limit: 3 requests/day (non-premium).
-- DB logging: `AiLog` collection (prompt/output masked).
-
-Required env (same rule as `BREVO_API_KEY`: set in **Railway / Render Variables** or local `.env` only; **never commit** real keys):
-- `ANTHROPIC_API_KEY` ([Anthropic Console](https://console.anthropic.com); if leaked or rotated, create a new key and update the variable)
-- `ANTHROPIC_MODEL` (optional)
-- The Anthropic project must have **billing / credits** enabled; otherwise API returns a credit-balance error (fix under Console → **Plans & Billing**).
-
-### Ads + GDPR
-
-Frontend env (`ydt-kelime-pratigi/.env`):
-- `VITE_ADSENSE_CLIENT`
-- `VITE_ADSENSE_SLOT_DASHBOARD_SIDEBAR`
-- `VITE_ADSENSE_SLOT_DASHBOARD_INLINE`
-
-Cookie consent is required before loading AdSense. Premium users do not see ads.
-
-### Classroom
-
-- Teacher: create class, list classes, view students
-- Student: join with class code, list memberships
-- CSV bulk import (teacher): `POST /api/classes/:id/import-csv`
-- Analytics (teacher): `GET /api/classes/:id/analytics`
-
-## Notes
-
-- Do not commit `.env`. Treat `ANTHROPIC_API_KEY` like mail/API secrets (`BREVO_API_KEY`, etc.): production values live only in the host’s environment variables.
-- Webhook endpoint must be publicly reachable in production.
+Güvenlik açığı bildirimi için [SECURITY.md](SECURITY.md). Proje [MIT](LICENSE) lisanslıdır; kelime seviyesi kaynaklarının atıfları [data/word-curation/reference](data/word-curation/reference/README.md) içindedir.

@@ -1,6 +1,6 @@
 /**
  * CI-uyumlu kelime veri doğrulaması (Mongo/DB gerektirmez).
- * Kaynak: words_fixed.js (seed.js'in kullandığı veri seti).
+ * Kaynak: data/words.js (seed.js'in kullandığı veri seti).
  *
  * Kontroller: duplicate termNorm, boş/anlamsız meaning, CEFR enum dışı seviye,
  * boş term. Hata varsa 1 ile çıkar (CI'da kırmızı).
@@ -11,10 +11,10 @@ const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const norm = (s) => String(s == null ? '' : s).trim().toLowerCase();
 
 function loadWords() {
-  const file = path.join(__dirname, '..', 'words_fixed.js');
+  const file = path.join(__dirname, '..', 'data', 'words.js');
   // eslint-disable-next-line global-require
   const data = require(file);
-  if (!Array.isArray(data)) throw new Error('words_fixed.js bir dizi döndürmelidir');
+  if (!Array.isArray(data)) throw new Error('data/words.js bir dizi döndürmelidir');
   return data;
 }
 

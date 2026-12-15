@@ -4,7 +4,7 @@
  *
  * Girdi : canlı veritabanı dökümü (GET /api/words çıktısı, JSON dizi) — admin düzeltmelerini içerir.
  * Kararlar: data/word-curation/*.json (her adımın gerekçesi dosyalarda)
- * Çıktı : words_fixed.js (seed + validate kaynağı) ve data/word-curation/report.json
+ * Çıktı : data/words.js (seed + validate kaynağı) ve data/word-curation/report.json
  *
  * Kullanım: node scripts/word-curation/build.js <canli-dokum.json> [--write]
  *   --write olmadan yalnızca rapor yazdırılır.
@@ -257,9 +257,9 @@ if (require.main === module) {
     const header = '// Bu dosya scripts/word-curation/build.js ile üretilir; elle düzenlemeyin.\n' +
       '// Kaynaklar ve atıflar: data/word-curation/reference/README.md\n';
     const body = words.map((w) => '  ' + JSON.stringify(w)).join(',\n');
-    fs.writeFileSync(path.join(ROOT, 'words_fixed.js'), `${header}module.exports = [\n${body}\n];\n`);
+    fs.writeFileSync(path.join(ROOT, 'data', 'words.js'), `${header}module.exports = [\n${body}\n];\n`);
     fs.writeFileSync(path.join(DIR, 'report.json'), JSON.stringify(log, null, 1));
-    console.log('words_fixed.js ve report.json yazıldı');
+    console.log('data/words.js ve report.json yazıldı');
   }
 }
 
