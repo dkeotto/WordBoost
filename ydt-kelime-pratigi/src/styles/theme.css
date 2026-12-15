@@ -123,3 +123,79 @@ select option {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Üst menü (navbar) -------------------------------------------------- */
+
+.navbar {
+  background: rgba(14, 14, 14, 0.86);
+  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  backdrop-filter: saturate(140%) blur(14px);
+  border-bottom: 1px solid rgba(255, 159, 28, 0.16);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+
+.navbar-container {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 1321px) {
+  .nav-menu > .nav-item > .nav-link,
+  .nav-menu > .nav-item > .dropdown-title {
+    border-radius: var(--wb-radius-pill);
+  }
+}
+
+.dropdown-content {
+  background: rgba(24, 24, 24, 0.98);
+  border-color: rgba(255, 159, 28, 0.22);
+  border-radius: var(--wb-radius-md);
+  box-shadow: var(--wb-shadow-2);
+}
+
+.dropdown-content .nav-link {
+  border-radius: var(--wb-radius-sm);
+}
+
+/* Telefon ve tablette başlık tam genişlikte, kenar boşluğu olmadan */
+@media (max-width: 1023px) {
+  .app {
+    padding: 0;
+  }
+
+  .header {
+    padding: 0;
+    gap: 0;
+  }
+
+  .navbar {
+    min-height: 64px;
+  }
+
+  .navbar-logo-img {
+    height: 40px;
+  }
+}
+
+/* Çekmece açıkken: daha geniş tablet ekranında panel 420px kalır */
+.nav-menu-drawer-panel {
+  background: linear-gradient(180deg, #151515 0%, #101010 100%);
+  border-right: 1px solid rgba(255, 159, 28, 0.14);
+}
+
+.nav-menu--portal .nav-item.nav-more,
+.nav-menu--portal .nav-item.nav-lists {
+  margin: 0;
+}
+
+.nav-menu--portal .dropdown-title::after {
+  transition: transform 0.2s ease;
+}
+
+@media (max-width: 1320px) {
+  .nav-cookie-mini {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
