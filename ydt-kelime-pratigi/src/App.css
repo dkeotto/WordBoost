@@ -7907,3 +7907,214 @@ button:disabled {
     padding: 0.1rem 0.3rem;
   }
 }
+/* ============================================================
+   Kelime kartı — yenilenmiş görünüm (dosyanın sonunda, önceki
+   kuralları ezer). Yükseklikler önceki duyarlı kurallardan gelir.
+   ============================================================ */
+.flashcard-container .flashcard {
+  border-radius: 28px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  outline: none;
+}
+
+.flashcard-container .flashcard:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 159, 28, 0.6), 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.flashcard-container:hover .flashcard {
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 159, 28, 0.25);
+}
+
+.flashcard-container .card-front,
+.flashcard-container .card-back {
+  border-radius: 28px;
+  padding: 72px 24px 56px;
+  box-sizing: border-box;
+}
+
+.flashcard-container .card-front {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 159, 28, 0.10), transparent 60%),
+    linear-gradient(160deg, #262626 0%, #171717 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.flashcard-container .card-back {
+  background:
+    radial-gradient(120% 80% at 50% 100%, rgba(255, 179, 0, 0.14), transparent 60%),
+    linear-gradient(160deg, #2a2116 0%, #17130d 100%);
+  border: 1px solid rgba(255, 159, 28, 0.45);
+  gap: 14px;
+}
+
+/* Üst satır: rozetler solda, butonlar sağda */
+.flashcard-badges {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.flashcard-container .flashcard-level,
+.flashcard-ydt {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: none;
+}
+
+.flashcard-container .flashcard-level {
+  background: var(--primary-color);
+  color: #111;
+}
+
+.flashcard-ydt {
+  background: rgba(255, 159, 28, 0.12);
+  color: var(--primary-color);
+  border: 1px solid rgba(255, 159, 28, 0.45);
+}
+
+.flashcard-actions {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.flashcard-container .flashcard-speak-btn,
+.flashcard-container .flashcard-fav-btn {
+  position: static;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--text-main);
+  box-shadow: none;
+  text-transform: none;
+}
+
+.flashcard-container .flashcard-speak-btn:hover,
+.flashcard-container .flashcard-fav-btn:hover {
+  transform: scale(1.08);
+  background: rgba(255, 159, 28, 0.15);
+  border-color: rgba(255, 159, 28, 0.5);
+}
+
+.flashcard-container .flashcard-fav-btn {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+}
+
+.flashcard-container .flashcard-fav-btn.is-fav {
+  color: var(--secondary-color);
+  border-color: rgba(255, 179, 0, 0.55);
+  background: rgba(255, 179, 0, 0.12);
+}
+
+/* Ön yüz: kelime */
+.flashcard-container .card-front h2.flashcard-term {
+  font-size: clamp(2rem, 7vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+  padding: 0 8px;
+  color: #fff;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+.flashcard-container .hint-text {
+  bottom: 18px;
+  font-size: 0.85rem;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+  opacity: 0.75;
+  margin: 0;
+}
+
+/* Arka yüz: Türkçe anlam */
+.flashcard-back-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 179, 0, 0.75);
+}
+
+.flashcard-container .card-back h3.flashcard-meaning {
+  margin: 0;
+  padding: 0 8px;
+  font-size: clamp(1.5rem, 5.5vw, 2.3rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--secondary-color);
+  overflow-wrap: anywhere;
+}
+
+.flashcard-back-term {
+  font-size: 1rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* İpucu / örnek */
+.flashcard-container .info-btn {
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 0.9rem;
+  box-shadow: none;
+  letter-spacing: 0;
+}
+
+.flashcard-container .extra-info-display {
+  box-sizing: border-box;
+  text-align: left;
+  border-radius: 16px;
+  padding: 14px 18px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flashcard-container .extra-info-display strong {
+  color: var(--primary-color);
+}
+
+@media screen and (max-width: 768px) {
+  .flashcard-container .card-front,
+  .flashcard-container .card-back {
+    padding: 64px 16px 48px;
+  }
+
+  .flashcard-container .extra-info-buttons {
+    flex-direction: row;
+  }
+
+  .flashcard-container .info-btn {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-container .card-inner {
+    transition: none;
+  }
+}
