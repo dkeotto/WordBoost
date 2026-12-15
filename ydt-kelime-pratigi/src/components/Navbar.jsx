@@ -1,9 +1,24 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { openConsentDialog } from '../utils/consentStorage';
+import Icon from './Icon';
 import './Navbar.css';
 
-const MOBILE_MQ = '(max-width: 1320px)';
+const MOBILE_MQ = '(max-width: 1099px)';
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_MQ).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_MQ);
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return isMobile;
+}
 
 const Navbar = ({
   currentView,
@@ -18,16 +33,11 @@ const Navbar = ({
   wrongWordsCount,
   favoritesCount
 }) => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isListsOpen, setIsListsOpen] = useState(false);
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null);
   const [logoFailed, setLogoFailed] = useState(false);
-  const [isMobileLayout, setIsMobileLayout] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia(MOBILE_MQ).matches
-  );
-  const moreDropdownRef = useRef(null);
-  const listsDropdownRef = useRef(null);
-  const scrollLockYRef = useRef(0);
+  const navRef = useRef(null);
 
   const isPremium = useMemo(() => {
     if (!user) return false;
@@ -39,459 +49,355 @@ const Navbar = ({
     return false;
   }, [user]);
 
+  const closeAll = () => {
+    setOpenMenu(null);
+    setDrawerOpen(false);
+  };
+
+  const go = (view) => {
+    setCurrentView(view);
+    closeAll();
+  };
+
+  const goInfo = (tab) => {
+    if (typeof onOpenSiteInfo === 'function') onOpenSiteInfo(tab);
+    closeAll();
+  };
+
+  // Açık menü: dışarı tıklayınca ya da Esc ile kapanır.
   useEffect(() => {
-    const mq = window.matchMedia(MOBILE_MQ);
-    const sync = () => setIsMobileLayout(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-
-  useEffect(() => {
-    if (!isMenuOpen) return undefined;
-
-    const mq = window.matchMedia(MOBILE_MQ);
-
-    const clearScrollLock = () => {
-      document.body.style.position = '';
-      document.body.style.top = '';
-      document.body.style.left = '';
-      document.body.style.right = '';
-      document.body.style.width = '';
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
-      window.scrollTo(0, scrollLockYRef.current);
+    if (!openMenu && !drawerOpen) return undefined;
+    const onDoc = (e) => {
+      if (openMenu && navRef.current && !navRef.current.contains(e.target)) setOpenMenu(null);
     };
-
-    const applyScrollLock = () => {
-      scrollLockYRef.current = window.scrollY;
-      const y = scrollLockYRef.current;
-      document.body.style.position = 'fixed';
-      document.body.style.top = `-${y}px`;
-      document.body.style.left = '0';
-      document.body.style.right = '0';
-      document.body.style.width = '100%';
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
-    };
-
-    const onViewportChange = () => {
-      if (!mq.matches) {
-        setIsMenuOpen(false);
-        setIsListsOpen(false);
-        setIsMoreOpen(false);
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setDrawerOpen(false);
       }
     };
-
-    if (!mq.matches) return undefined;
-
-    applyScrollLock();
-    mq.addEventListener('change', onViewportChange);
-
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
     return () => {
-      mq.removeEventListener('change', onViewportChange);
-      clearScrollLock();
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
     };
-  }, [isMenuOpen]);
+  }, [openMenu, drawerOpen]);
 
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
-  };
-
-  const closeMenuOverlay = () => {
-    setIsMenuOpen(false);
-    setIsListsOpen(false);
-    setIsMoreOpen(false);
-  };
-
-  const handleNavClick = (view) => {
-    setCurrentView(view);
-    setIsMenuOpen(false); // Menüyü kapat
-    setIsListsOpen(false);
-    setIsMoreOpen(false);
-  };
+  // Çekmece açıkken sayfa kaymasın.
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => { html.style.overflow = prev; };
+  }, [drawerOpen]);
 
   useEffect(() => {
-    if (!isMoreOpen && !isListsOpen) return undefined;
-    const onDoc = (e) => {
-      const t = e.target;
-      const inMore = moreDropdownRef.current?.contains(t);
-      const inLists = listsDropdownRef.current?.contains(t);
-      if (isMoreOpen && !inMore) setIsMoreOpen(false);
-      if (isListsOpen && !inLists) setIsListsOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [isMoreOpen, isListsOpen]);
+    if (!isMobile) setDrawerOpen(false);
+    setOpenMenu(null);
+  }, [isMobile]);
 
-  const moreActive = [
-    'matching-game',
-    'leaderboard',
-    'pricing',
-    'synonyms',
-    'phrasal-verbs',
-    'speaking',
-    'classroom',
-    'room-menu',
-    'room',
-    'site-info',
-    'terms',
-    'privacy',
-  ].includes(currentView);
+  const roomView = isInRoom ? 'room' : 'room-menu';
+  const infoActive = (tab) => currentView === 'site-info' && siteInfoTab === tab;
 
-  const handleSiteInfo = (tab) => {
-    if (typeof onOpenSiteInfo === "function") onOpenSiteInfo(tab);
-    setIsMenuOpen(false);
-    setIsListsOpen(false);
-    setIsMoreOpen(false);
+  // Menü yapısı: masaüstünde açılır menüler, telefonda başlıklı bölümler.
+  const groups = [
+    { key: 'practice', label: 'Çalış', icon: 'study', view: 'practice' },
+    { key: 'test', label: 'Test', icon: 'test', view: 'test' },
+    {
+      key: 'words', label: 'Kelimeler', icon: 'book',
+      items: [
+        { label: 'Tüm kelimeler', icon: 'layers', view: 'word-list', count: wordsCount },
+        { label: 'Günün kelimesi', icon: 'calendar', view: 'word-of-the-day' },
+        { label: 'Eş anlamlılar', icon: 'link', view: 'synonyms-list' },
+        { label: 'Phrasal verb listesi', icon: 'puzzle', view: 'phrasal-list' },
+        { divider: true },
+        { label: 'Yanlışlarım', icon: 'repeat', view: 'wrong-words', count: wrongWordsCount },
+        { label: 'Favorilerim', icon: 'star', view: 'favorites', count: favoritesCount },
+      ],
+    },
+    {
+      key: 'games', label: 'Oyunlar', icon: 'game',
+      items: [
+        { label: 'Eşleştirme', icon: 'grid', view: 'matching-game' },
+        { label: 'Eş anlamlı oyunu', icon: 'link', view: 'synonyms' },
+        { label: 'Phrasal verb oyunu', icon: 'puzzle', view: 'phrasal-verbs' },
+        { label: 'Resim bulmaca', icon: 'palette', view: 'draw-reveal' },
+        { label: isInRoom ? 'Oda (aktif)' : 'Arkadaşlarla oda', icon: 'users', view: roomView, active: currentView === 'room-menu' || currentView === 'room' },
+        { divider: true },
+        { label: 'Liderlik tablosu', icon: 'trophy', view: 'leaderboard' },
+      ],
+    },
+    {
+      key: 'ai', label: 'Yapay zekâ', icon: 'sparkle',
+      items: [
+        { label: 'Yazma asistanı', icon: 'pen', view: 'ai-writing', hint: 'Metnini düzelt ve geliştir' },
+        { label: 'Sohbet', icon: 'chat', view: 'ai-chat', hint: 'İngilizce pratik konuşma' },
+        { label: 'Konuşma pratiği', icon: 'mic', view: 'speaking', hint: 'Telaffuzunu dene' },
+      ],
+    },
+    { key: 'dashboard', label: 'Panel', icon: 'chart', view: 'dashboard' },
+    {
+      key: 'more', label: 'Daha fazla', icon: 'grid', compact: true,
+      items: [
+        { label: 'Sınıf', icon: 'school', view: 'classroom' },
+        { label: 'Fiyatlar', icon: 'card', view: 'pricing' },
+        { divider: true },
+        { label: 'Özellikler', icon: 'sparkle', info: 'features', active: infoActive('features') },
+        { label: 'Hakkında', icon: 'info', info: 'about', active: infoActive('about') },
+        { label: 'Gizlilik', icon: 'shield', info: 'privacy', active: currentView === 'privacy' || infoActive('privacy') },
+        { label: 'Kullanım şartları', icon: 'doc', info: 'terms', active: currentView === 'terms' || infoActive('terms') },
+        { label: 'Çerez tercihleri', icon: 'cookie', action: () => { closeAll(); openConsentDialog(); } },
+      ],
+    },
+  ];
+
+  const itemActive = (it) => (it.active !== undefined ? it.active : Boolean(it.view) && currentView === it.view);
+  const groupActive = (g) => (g.items ? g.items.some((it) => !it.divider && itemActive(it)) : currentView === g.view);
+
+  const runItem = (it) => {
+    if (it.action) it.action();
+    else if (it.info) goInfo(it.info);
+    else go(it.view);
   };
 
-  const navMenuLinks = (
-    <>
-      <li className="nav-item">
-        <button
-          className={`nav-link ${currentView === 'practice' ? 'active' : ''}`}
-          onClick={() => handleNavClick('practice')}
-        >
-          📝 Çalışma
-        </button>
-      </li>
-      <li className="nav-item">
-        <button
-          className={`nav-link ${currentView === 'test' ? 'active' : ''}`}
-          onClick={() => handleNavClick('test')}
-        >
-          🎯 Test
-        </button>
-      </li>
-      <li className="nav-item">
-        <button
-          className={`nav-link ${currentView === 'dashboard' ? 'active' : ''}`}
-          onClick={() => handleNavClick('dashboard')}
-        >
-          📊 Dashboard
-        </button>
-      </li>
-      <li className="nav-item">
-        <button
-          className={`nav-link ${currentView === 'ai-writing' ? 'active' : ''}`}
-          onClick={() => handleNavClick('ai-writing')}
-        >
-          ✍️ AI Yazım
-        </button>
-      </li>
-      <li className="nav-item">
-        <button
-          className={`nav-link ${currentView === 'ai-chat' ? 'active' : ''}`}
-          onClick={() => handleNavClick('ai-chat')}
-        >
-          💬 AI Sohbet
-        </button>
-      </li>
+  const renderItem = (it, i) =>
+    it.divider ? (
+      <div key={`d${i}`} className="wbnav-divider" role="separator" />
+    ) : (
+      <button
+        key={it.label}
+        type="button"
+        role="menuitem"
+        className={`wbnav-item ${itemActive(it) ? 'is-active' : ''}`}
+        onClick={() => runItem(it)}
+      >
+        <Icon name={it.icon} size={17} />
+        <span className="wbnav-item-text">
+          <span>{it.label}</span>
+          {it.hint ? <small>{it.hint}</small> : null}
+        </span>
+        {typeof it.count === 'number' && it.count > 0 ? <span className="wbnav-count">{it.count.toLocaleString('tr-TR')}</span> : null}
+      </button>
+    );
 
-      <li ref={moreDropdownRef} className={`nav-item dropdown nav-more ${isMoreOpen ? 'open' : ''}`}>
-        <button
-          type="button"
-          className={`dropdown-title ${moreActive ? 'active-route' : ''}`}
-          aria-expanded={isMoreOpen}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setIsListsOpen(false);
-            setIsMoreOpen((v) => !v);
-          }}
-        >
-          <span className="title-content">
-            <span style={{ marginRight: '5px' }}>⋯</span>
-            Daha fazla
-          </span>
-        </button>
-        <div className={`dropdown-content ${isMoreOpen ? 'show' : ''}`}>
-          <button
-            className={`nav-link ${currentView === 'matching-game' ? 'active' : ''}`}
-            onClick={() => handleNavClick('matching-game')}
-          >
-            🎮 Eşleştirme
-          </button>
-          <button
-            className={`nav-link ${currentView === 'draw-reveal' ? 'active' : ''}`}
-            onClick={() => handleNavClick('draw-reveal')}
-          >
-            🎨 Resim Bulmaca
-          </button>
-          <button
-            className={`nav-link ${currentView === 'leaderboard' ? 'active' : ''}`}
-            onClick={() => handleNavClick('leaderboard')}
-          >
-            🏆 Liderlik
-          </button>
-          <button
-            type="button"
-            className={`nav-link ${currentView === 'pricing' ? 'active' : ''}`}
-            onClick={() => handleNavClick('pricing')}
-          >
-            💳 Fiyatlar
-          </button>
-          <button
-            className={`nav-link ${currentView === 'synonyms' ? 'active' : ''}`}
-            onClick={() => handleNavClick('synonyms')}
-          >
-            🔁 Synonyms
-          </button>
-          <button
-            className={`nav-link ${currentView === 'phrasal-verbs' ? 'active' : ''}`}
-            onClick={() => handleNavClick('phrasal-verbs')}
-          >
-            🧩 Phrasal
-          </button>
-          <button
-            className={`nav-link ${currentView === 'speaking' ? 'active' : ''}`}
-            onClick={() => handleNavClick('speaking')}
-          >
-            🎙️ Speaking
-          </button>
-          <button
-            className={`nav-link ${currentView === 'classroom' ? 'active' : ''}`}
-            onClick={() => handleNavClick('classroom')}
-          >
-            🏫 Classroom
-          </button>
-          <button
-            className={`nav-link ${currentView === 'room-menu' || (currentView === 'room' && isInRoom) ? 'active' : ''}`}
-            onClick={() => handleNavClick(isInRoom ? 'room' : 'room-menu')}
-          >
-            👥 Oda {isInRoom ? '(Aktif)' : ''}
-          </button>
+  const avatar = (() => {
+    if (!user) return null;
+    const a = user.avatar;
+    if (typeof a === 'string' && (a.startsWith('http') || a.startsWith('data:'))) {
+      return <img src={a} className="wbnav-avatar-img" alt="" />;
+    }
+    if (typeof a === 'string' && a.trim()) return <span className="wbnav-avatar-emoji">{a}</span>;
+    return <Icon name="user" size={16} />;
+  })();
 
-          <div className="nav-dropdown-divider" role="separator" aria-hidden />
+  const displayName = user ? user.nickname || user.username : '';
 
-          <button
-            type="button"
-            className={`nav-link ${currentView === "site-info" && siteInfoTab === "features" ? "active" : ""}`}
-            onClick={() => handleSiteInfo("features")}
-          >
-            ✨ Özellikler
+  const accountMenu = user ? (
+    <div className={`wbnav-drop ${openMenu === 'account' ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="wbnav-account"
+        aria-haspopup="menu"
+        aria-expanded={openMenu === 'account'}
+        onClick={() => setOpenMenu((m) => (m === 'account' ? null : 'account'))}
+      >
+        <span className="wbnav-avatar">{avatar}</span>
+        <span className="wbnav-account-name">{displayName}</span>
+        <Icon name="chevronDown" size={14} className="wbnav-caret" />
+      </button>
+      {openMenu === 'account' && (
+        <div className="wbnav-panel wbnav-panel--right" role="menu">
+          <div className="wbnav-panel-head">
+            <strong>{displayName}</strong>
+            <span>{isPremium ? 'Premium üye' : 'Ücretsiz hesap'}</span>
+          </div>
+          <button type="button" role="menuitem" className={`wbnav-item ${currentView === 'profile' ? 'is-active' : ''}`} onClick={() => go('profile')}>
+            <Icon name="user" size={17} /><span className="wbnav-item-text"><span>Profilim</span></span>
           </button>
-          <button
-            type="button"
-            className={`nav-link ${currentView === "site-info" && siteInfoTab === "about" ? "active" : ""}`}
-            onClick={() => handleSiteInfo("about")}
-          >
-            ℹ️ Hakkında
+          <button type="button" role="menuitem" className={`wbnav-item ${currentView === 'dashboard' ? 'is-active' : ''}`} onClick={() => go('dashboard')}>
+            <Icon name="chart" size={17} /><span className="wbnav-item-text"><span>İlerleme panelim</span></span>
           </button>
-          <button
-            type="button"
-            className={`nav-link ${currentView === "privacy" || (currentView === "site-info" && siteInfoTab === "privacy") ? "active" : ""
-              }`}
-            onClick={() => handleSiteInfo("privacy")}
-          >
-            🔒 Gizlilik
-          </button>
-          <button
-            type="button"
-            className={`nav-link ${currentView === "terms" || (currentView === "site-info" && siteInfoTab === "terms") ? "active" : ""
-              }`}
-            onClick={() => handleSiteInfo("terms")}
-          >
-            📜 Şartlar
+          <div className="wbnav-divider" role="separator" />
+          <button type="button" role="menuitem" className="wbnav-item wbnav-item--danger" onClick={() => { closeAll(); onLogoutClick(); }}>
+            <Icon name="logout" size={17} /><span className="wbnav-item-text"><span>Çıkış yap</span></span>
           </button>
         </div>
-      </li>
+      )}
+    </div>
+  ) : null;
 
-      <li ref={listsDropdownRef} className={`nav-item dropdown nav-lists ${isListsOpen ? 'open' : ''}`}>
-        <button
-          type="button"
-          className="dropdown-title"
-          aria-expanded={isListsOpen}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setIsMoreOpen(false);
-            setIsListsOpen((v) => !v);
-          }}
-        >
-          <div className="title-content">
-            <span style={{ marginRight: '5px' }}>📚</span>
-            Listeler
-          </div>
+  const rightSide = (
+    <div className="wbnav-right">
+      {user && (
+        <span className="wbnav-chip" title="Art arda çalıştığın gün sayısı">
+          <Icon name="flame" size={15} />
+          {user.streak || 0} gün
+        </span>
+      )}
+      {!isPremium && (
+        <button type="button" className="wbnav-btn wbnav-btn--primary" onClick={() => go('pricing')}>
+          <Icon name="crown" size={16} />
+          <span>Premium</span>
         </button>
-        <div className={`dropdown-content ${isListsOpen ? 'show' : ''}`}>
-          <button
-            className={`nav-link ${currentView === 'word-list' ? 'active' : ''}`}
-            onClick={() => handleNavClick('word-list')}
-          >
-            Tüm Kelimeler ({wordsCount})
-          </button>
-          <button
-            className={`nav-link ${currentView === 'synonyms-list' ? 'active' : ''}`}
-            onClick={() => handleNavClick('synonyms-list')}
-          >
-            Synonyms Listesi
-          </button>
-          <button
-            className={`nav-link ${currentView === 'phrasal-list' ? 'active' : ''}`}
-            onClick={() => handleNavClick('phrasal-list')}
-          >
-            Phrasal Listesi
-          </button>
-          <button
-            className={`nav-link ${currentView === 'wrong-words' ? 'active' : ''}`}
-            onClick={() => handleNavClick('wrong-words')}
-          >
-            Yanlışlar ({wrongWordsCount})
-          </button>
-          <button
-            className={`nav-link ${currentView === 'favorites' ? 'active' : ''}`}
-            onClick={() => handleNavClick('favorites')}
-          >
-            Favoriler ({favoritesCount})
-          </button>
-        </div>
-      </li>
-
-      <li className="nav-item user-section">
-        {user ? (
-          <div className="user-controls">
-            <div className="user-controls-meta" aria-label="Hesap durumu ve çerezler">
-              <span
-                className={`nav-premium-badge ${isPremium ? 'nav-premium-badge--pro' : 'nav-premium-badge--free'}`}
-                title={isPremium ? 'Premium üyelik aktif' : 'Ücretsiz hesap'}
-              >
-                {isPremium ? 'PRO' : 'Ücretsiz'}
-              </span>
-              <button
-                type="button"
-                className="nav-cookie-mini"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openConsentDialog();
-                }}
-                title="Çerez ve reklam tercihleri"
-                aria-label="Çerez ve reklam tercihleri"
-              >
-                🍪
-              </button>
-            </div>
-            <div className="user-controls-actions">
-              <button className="nav-link profile-btn" onClick={() => handleNavClick('profile')}>
-                {user.avatar && typeof user.avatar === 'string' && (user.avatar.startsWith('http') || user.avatar.startsWith('data:')) ? (
-                  <img src={user.avatar} className="nav-avatar-img" alt="avatar" />
-                ) : (
-                  typeof user.avatar === 'string' ? user.avatar : '👤'
-                )}
-                <span className="nav-profile-name">{user.nickname || user.username}</span>
-              </button>
-              <button className="logout-icon-btn" onClick={() => { onLogoutClick(); setIsMenuOpen(false); }} title="Çıkış Yap">
-                🚪
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="user-controls user-controls--guest">
-            <button
-              type="button"
-              className="nav-cookie-mini"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openConsentDialog();
-                setIsMenuOpen(false);
-              }}
-              title="Çerez ve reklam tercihleri"
-            >
-              🍪
-            </button>
-            <button
-              type="button"
-              className="nav-link login-btn"
-              onClick={() => {
-                onLoginClick();
-                setIsMenuOpen(false);
-              }}
-            >
-              🔐 Giriş Yap
-            </button>
-          </div>
-        )}
-      </li>
-    </>
+      )}
+      {isPremium && <span className="wbnav-pro" title="Premium üyelik aktif">PRO</span>}
+      {user ? accountMenu : (
+        <button type="button" className="wbnav-btn" onClick={() => { closeAll(); onLoginClick(); }}>
+          <Icon name="login" size={16} />
+          <span>Giriş yap</span>
+        </button>
+      )}
+    </div>
   );
 
-  const mobileMenuPortal =
-    isMobileLayout &&
+  const desktopLinks = (
+    <ul className="wbnav-links">
+      {groups.map((g) =>
+        g.items ? (
+          <li key={g.key} className={`wbnav-drop ${openMenu === g.key ? 'is-open' : ''}`}>
+            <button
+              type="button"
+              className={`wbnav-link ${groupActive(g) ? 'is-active' : ''} ${g.compact ? 'wbnav-link--icon' : ''}`}
+              aria-haspopup="menu"
+              aria-expanded={openMenu === g.key}
+              aria-label={g.compact ? g.label : undefined}
+              title={g.compact ? g.label : undefined}
+              onClick={() => setOpenMenu((m) => (m === g.key ? null : g.key))}
+            >
+              {g.compact ? <Icon name="menu" size={18} /> : <>{g.label}<Icon name="chevronDown" size={14} className="wbnav-caret" /></>}
+            </button>
+            {openMenu === g.key && (
+              <div className={`wbnav-panel ${g.compact ? 'wbnav-panel--right' : ''}`} role="menu">
+                {g.items.map(renderItem)}
+              </div>
+            )}
+          </li>
+        ) : (
+          <li key={g.key}>
+            <button
+              type="button"
+              className={`wbnav-link ${currentView === g.view ? 'is-active' : ''}`}
+              aria-current={currentView === g.view ? 'page' : undefined}
+              onClick={() => go(g.view)}
+            >
+              {g.label}
+            </button>
+          </li>
+        )
+      )}
+    </ul>
+  );
+
+  const tab = drawerOpen ? 0 : -1;
+
+  const drawer =
+    isMobile &&
     typeof document !== 'undefined' &&
     createPortal(
-      <div className={`nav-menu-drawer ${isMenuOpen ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Menü">
-        <button
-          type="button"
-          className="nav-menu-drawer-scrim"
-          aria-hidden={!isMenuOpen}
-          aria-label="Menüyü kapat"
-          tabIndex={isMenuOpen ? 0 : -1}
-          onClick={closeMenuOverlay}
-        />
-        <div className="nav-menu-drawer-panel">
-          <div className="nav-menu-drawer-header">
-            <span className="nav-menu-drawer-title">Menü</span>
-            <button type="button" className="nav-menu-close-btn" onClick={closeMenuOverlay} aria-label="Kapat">
-              ✕
+      <div className={`wbnav-drawer ${drawerOpen ? 'is-open' : ''}`} aria-hidden={!drawerOpen}>
+        <button type="button" className="wbnav-scrim" tabIndex={tab} aria-label="Menüyü kapat" onClick={closeAll} />
+        <aside className="wbnav-sheet" role="dialog" aria-modal="true" aria-label="Menü">
+          <div className="wbnav-sheet-head">
+            {user ? (
+              <button type="button" className="wbnav-sheet-user" onClick={() => go('profile')} tabIndex={tab}>
+                <span className="wbnav-avatar">{avatar}</span>
+                <span>
+                  <strong>{displayName}</strong>
+                  <small>{isPremium ? 'Premium üye' : 'Ücretsiz hesap'} · {user.streak || 0} gün seri</small>
+                </span>
+              </button>
+            ) : (
+              <span className="wbnav-sheet-title">Menü</span>
+            )}
+            <button type="button" className="wbnav-iconbtn" onClick={closeAll} aria-label="Kapat" tabIndex={tab}>
+              <Icon name="close" size={18} />
             </button>
           </div>
-          <ul className="nav-menu nav-menu--portal">{navMenuLinks}</ul>
-        </div>
+          <div className="wbnav-sheet-body">
+            <div className="wbnav-quick">
+              {groups.filter((g) => !g.items).map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  className={`wbnav-quick-btn ${currentView === g.view ? 'is-active' : ''}`}
+                  onClick={() => go(g.view)}
+                  tabIndex={tab}
+                >
+                  <Icon name={g.icon} size={20} />
+                  {g.label}
+                </button>
+              ))}
+            </div>
+            {groups.filter((g) => g.items).map((g) => (
+              <section key={g.key} className="wbnav-section">
+                <h3>{g.label}</h3>
+                {g.items.filter((it) => !it.divider).map(renderItem)}
+              </section>
+            ))}
+          </div>
+          <div className="wbnav-sheet-foot">
+            {!isPremium && (
+              <button type="button" className="wbnav-btn wbnav-btn--primary" onClick={() => go('pricing')} tabIndex={tab}>
+                <Icon name="crown" size={16} /> Premium'a geç
+              </button>
+            )}
+            {user ? (
+              <button type="button" className="wbnav-btn" onClick={() => { closeAll(); onLogoutClick(); }} tabIndex={tab}>
+                <Icon name="logout" size={16} /> Çıkış yap
+              </button>
+            ) : (
+              <button type="button" className="wbnav-btn" onClick={() => { closeAll(); onLoginClick(); }} tabIndex={tab}>
+                <Icon name="login" size={16} /> Giriş yap
+              </button>
+            )}
+          </div>
+        </aside>
       </div>,
       document.body
     );
 
   return (
     <>
-      <nav className="navbar">
-        <div className="navbar-container">
-          <div className="navbar-logo" onClick={() => handleNavClick('practice')}>
-            {logoFailed ? (
-              <h1 className="navbar-logo-fallback">WordBoost</h1>
-            ) : (
-              <img
-                src="/wb-logo.png"
-                alt="WordBoost"
-                className="navbar-logo-img"
-                onError={() => setLogoFailed(true)}
-              />
+      <nav className="wbnav" ref={navRef} aria-label="Ana menü">
+        <div className="wbnav-inner">
+          <button type="button" className="wbnav-logo" onClick={() => go('practice')} aria-label="WordBoost ana sayfa">
+            {logoFailed ? null : (
+              <img src="/wb-logo.png" alt="" className="wbnav-logo-img" onError={() => setLogoFailed(true)} />
             )}
-            {!logoFailed && <span className="navbar-wordmark">WordBoost</span>}
-          </div>
+            <span className="wbnav-wordmark">WordBoost</span>
+          </button>
 
-          <div
-            className={`menu-icon ${isMenuOpen ? 'open' : ''}`}
-            onClick={toggleMenu}
-            role="button"
-            tabIndex={0}
-            aria-label={isMenuOpen ? 'Menüyü kapat' : 'Menüyü aç'}
-            aria-expanded={isMenuOpen}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMenu(); } }}
-          >
-            <div className="bar1"></div>
-            <div className="bar2"></div>
-            <div className="bar3"></div>
-          </div>
+          {!isMobile && desktopLinks}
 
-          {!isMobileLayout && (
-            <>
-              {isMenuOpen && (
-                <button
-                  type="button"
-                  className="nav-menu-backdrop"
-                  aria-label="Menüyü kapat"
-                  onClick={closeMenuOverlay}
-                />
+          {isMobile ? (
+            <div className="wbnav-right">
+              {user && (
+                <span className="wbnav-chip" title="Art arda çalıştığın gün sayısı">
+                  <Icon name="flame" size={15} />
+                  {user.streak || 0}
+                </span>
               )}
-              <ul className={`nav-menu ${isMenuOpen ? 'active' : ''}`}>{navMenuLinks}</ul>
-            </>
-          )}
+              {!user && (
+                <button type="button" className="wbnav-btn wbnav-btn--sm" onClick={() => { closeAll(); onLoginClick(); }}>
+                  Giriş yap
+                </button>
+              )}
+              <button
+                type="button"
+                className="wbnav-iconbtn"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Menüyü aç"
+                aria-expanded={drawerOpen}
+              >
+                <Icon name="menu" size={20} />
+              </button>
+            </div>
+          ) : rightSide}
         </div>
       </nav>
-      {mobileMenuPortal}
+      {drawer}
     </>
   );
 };

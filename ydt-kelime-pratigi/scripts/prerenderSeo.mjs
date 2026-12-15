@@ -18,8 +18,12 @@ import {
   WORD_LEVEL_ROUTES,
   canonicalUrl,
   sitemapEntries,
+  wotdRoute,
+  wotdSitemapEntries,
   structuredData,
 } from "../src/seo/routes.js";
+
+import { WOTD_ENTRIES, publishedEntries, istanbulDateKey, wotdSlug } from "../src/utils/wordOfTheDay.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(process.argv[2] || path.join(here, "..", "dist"));
@@ -101,6 +105,45 @@ export function wordListBody(route, words) {
   return `<main style="${style}">${head}${lead}<p>${picked.length} kelime.</p>${nav}<ul>${items}</ul></main>`;
 }
 
+const WOTD_STYLE =
+  "max-width:820px;margin:0 auto;padding:24px 16px;color:#eceef1;font-family:system-ui,sans-serif;line-height:1.6";
+
+/** Tek bir Günün Kelimesi sayfasının arama motorları için düz HTML içeriği. */
+export function wotdBody(entry) {
+  const e = escapeHtml;
+  const ex = entry.ex.map(([en, tr]) => `<li><p>${e(en)}</p><p>${e(tr)}</p></li>`).join("");
+  const fam = (entry.fam || []).map(([w, pos, tr]) => `<li><strong>${e(w)}</strong> (${e(pos)}): ${e(tr)}</li>`).join("");
+  return (
+    `<main style="${WOTD_STYLE}">` +
+    `<p><a href="/gunun-kelimesi">Günün kelimesi</a></p>` +
+    `<h1>${e(entry.term)}</h1>` +
+    `<p>${e(entry.ipa)} · ${e(entry.pos)} · ${e(entry.level)}</p>` +
+    `<p><strong>${e(entry.tr)}</strong></p><p>${e(entry.def)}</p>` +
+    `<h2>Örnek cümleler</h2><ol>${ex}</ol>` +
+    `<h2>Sık kullanılan kalıplar</h2><p>${entry.col.map(e).join(", ")}</p>` +
+    `<h2>Eş ve zıt anlamlılar</h2><p>Eş anlamlı: ${entry.syn.map(e).join(", ")}</p>` +
+    (entry.ant?.length ? `<p>Zıt anlamlı: ${entry.ant.map(e).join(", ")}</p>` : "") +
+    (fam ? `<h2>Kelime ailesi</h2><ul>${fam}</ul>` : "") +
+    `<h2>Akılda tutma ipucu</h2><p>${e(entry.tip)}</p>` +
+    `<h2>YDT notu</h2><p>${e(entry.exam)}</p>` +
+    `</main>`
+  );
+}
+
+/** /gunun-kelimesi için: bugüne kadar yayımlanan kelimelerin bağlantıları. */
+export function wotdIndexBody(todayKey) {
+  const links = publishedEntries(todayKey)
+    .slice()
+    .sort((a, b) => a.term.localeCompare(b.term, "en"))
+    .map((w) => `<li><a href="/gunun-kelimesi/${wotdSlug(w.term)}">${escapeHtml(w.term)}</a> — ${escapeHtml(w.tr)}</li>`)
+    .join("");
+  return (
+    `<main style="${WOTD_STYLE}"><h1>Günün Kelimesi</h1>` +
+    `<p>Her gün YDT ve YDS için seçilmiş bir İngilizce kelime: anlamı, örnek cümleler, kalıplar, ipucu ve mini soru.</p>` +
+    `<ul>${links}</ul></main>`
+  );
+}
+
 export function injectBody(html, body) {
   const marker = '<div id="root"></div>';
   if (!html.includes(marker)) throw new Error("[prerenderSeo] index.html içinde <div id=\"root\"></div> yok");
@@ -125,7 +168,7 @@ async function loadWords() {
 }
 
 export function buildSitemap(today) {
-  const urls = sitemapEntries()
+  const urls = [...sitemapEntries(), ...wotdSitemapEntries(today)]
     .map(
       (r) =>
         `  <url>\n    <loc>${canonicalUrl(r.path)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${r.changefreq}</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`
@@ -154,11 +197,21 @@ async function main() {
     let html = applyRouteHead(base, route);
     const isWordPage = route.wordLevel || route === SEO_ROUTES["word-list"];
     if (isWordPage && (words.length || !route.wordLevel)) html = injectBody(html, wordListBody(route, words));
+    if (route === SEO_ROUTES["word-of-the-day"]) html = injectBody(html, wotdIndexBody(istanbulDateKey()));
     fs.writeFileSync(path.join(dir, "index.html"), html);
     written.push(route.path);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Günün Kelimesi: her kelimenin kendi sayfası (site haritasına yalnızca yayımlananlar girer)
+  for (const entry of WOTD_ENTRIES) {
+    const route = wotdRoute(entry.term);
+    const dir = path.join(distDir, route.path.replace(/^\//, ""));
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "index.html"), injectBody(applyRouteHead(base, route), wotdBody(entry)));
+  }
+  written.push(`${WOTD_ENTRIES.length} günün kelimesi sayfası`);
+
+  const today = istanbulDateKey();
   fs.writeFileSync(path.join(distDir, "sitemap.xml"), buildSitemap(today));
   fs.writeFileSync(path.join(distDir, "robots.txt"), buildRobots());
   console.log(`[prerenderSeo] ${written.length} sayfa + sitemap.xml + robots.txt yazıldı: ${written.join(", ")}`);
