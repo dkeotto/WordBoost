@@ -28,6 +28,8 @@ import { apiUrl } from "./utils/apiUrl";
 import { formatPremiumUntilTr, isUserPremium } from "./utils/premiumDisplay";
 import { buildSynonymQuestionPool, buildPhrasalQuestionPool } from "./utils/questionGenerators";
 import { io } from "socket.io-client";
+import { BADGES } from "./constants/badges";
+import { playSound, generateOptions } from "./utils/gameUtils";
 import "./App.css";
 
 
@@ -55,20 +57,7 @@ function readInitialViewFromUrl() {
   return "practice";
 }
 
-// BADGE CONSTANTS (Backend ile aynı olmalı)
-const BADGES = {
-  newbie: { id: 'newbie', icon: '🐣', name: 'Yeni Başlayan', desc: 'Aramıza hoş geldin!' },
-  streak_3: { id: 'streak_3', icon: '🔥', name: '3 Günlük Seri', desc: '3 gün üst üste çalıştın!' },
-  streak_7: { id: 'streak_7', icon: '⚡', name: 'Haftalık Seri', desc: '7 gün üst üste çalıştın!' },
-  streak_30: { id: 'streak_30', icon: '🚀', name: 'Aylık Seri', desc: '30 gün üst üste çalıştın! İnanılmaz!' },
-  known_100: { id: 'known_100', icon: '🧠', name: 'Kelime Avcısı', desc: '100 kelime öğrendin!' },
-  known_500: { id: 'known_500', icon: '🎓', name: 'Kelime Ustası', desc: '500 kelime öğrendin!' },
-  known_1000: { id: 'known_1000', icon: '👑', name: 'Kelime Kralı', desc: '1000 kelime öğrendin!' },
-  night_owl: { id: 'night_owl', icon: '🦉', name: 'Gece Kuşu', desc: 'Gece 00:00 - 05:00 arası çalıştın.' },
-  early_bird: { id: 'early_bird', icon: '🌅', name: 'Erkenci Kuş', desc: 'Sabah 05:00 - 09:00 arası çalıştın.' },
-  weekend_warrior: { id: 'weekend_warrior', icon: '🎉', name: 'Hafta Sonu Savaşçısı', desc: 'Hafta sonu çalışmayı ihmal etmedin.' },
-  painter: { id: 'painter', icon: '🎨', name: 'Ressam', desc: 'İlk tablono tamamlayarak sanata olan ilgini gösterdin!' }
-};
+// BADGE CONSTANTS — ./constants/badges.js
 
 const socket = io(SOCKET_URL, {
   path: "/socket.io/",
@@ -82,74 +71,6 @@ socket.io.on('upgradeError', (err) => {
   console.warn('Socket.IO upgrade error:', err);
 });
 
-
-let audioCtx;
-
-const playSound = (type) => {
-  try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    
-    if (type === 'correct') {
-      oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime);
-      oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
-      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-      oscillator.start(audioCtx.currentTime);
-      oscillator.stop(audioCtx.currentTime + 0.3);
-    } else {
-      oscillator.frequency.setValueAtTime(200, audioCtx.currentTime);
-      oscillator.frequency.setValueAtTime(150, audioCtx.currentTime + 0.2);
-      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
-      oscillator.start(audioCtx.currentTime);
-      oscillator.stop(audioCtx.currentTime + 0.4);
-    }
-  } catch (e) {
-    console.log('Ses çalınamadı:', e);
-  }
-};
-
-const generateOptions = (correctWord, allWords) => {
-  const options = [correctWord];
-  const otherWords = allWords.filter(w => w.term !== correctWord.term);
-  const usedIndices = new Set();
-  
-  while (options.length < 4 && usedIndices.size < otherWords.length) {
-    const randomIndex = Math.floor(Math.random() * otherWords.length);
-    if (!usedIndices.has(randomIndex)) {
-      usedIndices.add(randomIndex);
-      const wrongWord = otherWords[randomIndex];
-      if (!(options || []).find(o => o.term === wrongWord.term)) {
-        options.push(wrongWord);
-      }
-    }
-  }
-  
-  while (options.length < 4) {
-    options.push(correctWord);
-  }
-  
-  return options.sort(() => Math.random() - 0.5);
-};
-
-const speakWord = (word) => {
-    const utterance = new SpeechSynthesisUtterance(word.term);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.8; 
-    window.speechSynthesis.cancel(); 
-    window.speechSynthesis.speak(utterance);
-};
 
 /**
  * Çalışma ve Test sayfaları için reklam layout'u.
@@ -1742,26 +1663,6 @@ function App() {
     console.log("WordBoost: App component mounted successfully.");
   }, []);
 
-  if (renderCounter.current > 150) {
-    return (
-      <div style={{ background: 'red', color: 'white', padding: '50px', minHeight: '100vh' }}>
-        <h1>CRITICAL RENDER LOOP DETECTED</h1>
-        <p>The application has exceeded 150 renders in a single session. This is a safety halt.</p>
-        <p>Render count: {renderCounter.current}</p>
-        <button onClick={() => window.location.reload()}>Hard Reset</button>
-      </div>
-    );
-  }
-  if (false && renderCounter.current > 100) {
-    return (
-      <div style={{ background: 'red', color: 'white', padding: '50px', minHeight: '100vh' }}>
-        <h1>INFINITE RENDER LOOP DETECTED</h1>
-        <p>Render count: {renderCounter.current}</p>
-        <button onClick={() => window.location.reload()}>Reload</button>
-      </div>
-    );
-  }
-
   // 1. STATE & REFS
   const [selectedLevel, setSelectedLevel] = useState("ALL");
   const [practiceLevel, setPracticeLevel] = useState("ALL");
@@ -1787,7 +1688,6 @@ function App() {
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [roomCode, setRoomCode] = useState('');
   const [username, setUsername] = useState('');
-  const [joinCode, setJoinCode] = useState('');
   const [users, setUsers] = useState([]);
   const [roomStats, setRoomStats] = useState({});
   const [error, setError] = useState('');
@@ -1844,8 +1744,6 @@ function App() {
       speaking: { attempted: 0, correct: 0, wrong: 0, streak: 0, bestStreak: 0, byLevel: {} },
     })
   );
-
-  const wrongWordsCount = wrongWords.length;
 
   // 3. MEMOS & UTILS
   const shuffleArray = (arr) => {
@@ -1985,9 +1883,6 @@ function App() {
     const codeValue = joinCodeInput ? joinCodeInput.value.trim() : "";
 
     socket.emit("join-room", { roomCode: codeValue, username: usernameValue }, (response) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
       setLoading(false);
 
       if (!response || !response.success) {
@@ -2300,6 +2195,17 @@ function App() {
 
   // Removed history.replaceState loop for safety
 
+  // Render-loop güvenlik durdurması — hook kurallarına uymak için tüm hook'lardan SONRA.
+  if (renderCounter.current > 150) {
+    return (
+      <div style={{ background: 'red', color: 'white', padding: '50px', minHeight: '100vh' }}>
+        <h1>CRITICAL RENDER LOOP DETECTED</h1>
+        <p>The application has exceeded 150 renders in a single session. This is a safety halt.</p>
+        <p>Render count: {renderCounter.current}</p>
+        <button onClick={() => window.location.reload()}>Hard Reset</button>
+      </div>
+    );
+  }
   console.log(`WordBoost Render: loadingWords=${loadingWords}, splashExiting=${splashExiting}, splashDone=${splashDone}, currentView=${currentView}`);
 
   return (

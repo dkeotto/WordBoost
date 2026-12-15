@@ -18,7 +18,6 @@ Frontend: React + Vite
 - Run:
 
 ```bash
-cd ydt-kelime
 npm install
 npm start
 ```
@@ -28,7 +27,7 @@ Backend health: `GET /api/health`
 ### 2) Frontend
 
 ```bash
-cd ydt-kelime/ydt-kelime-pratigi
+cd ydt-kelime-pratigi
 npm install
 npm run dev
 ```

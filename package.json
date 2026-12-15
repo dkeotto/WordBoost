@@ -5,6 +5,14 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node --test tests/smoke.test.js tests/authToken.test.js tests/aiUsage.test.js tests/billingPlans.test.js tests/paddleSignature.test.js tests/premium.test.js tests/premiumDisplay.test.js",
+    "smoke": "node scripts/smokeBoot.js",
+    "check": "node scripts/checkSyntax.js",
+    "data:validate": "node scripts/validateWordData.js",
+    "data:scan": "node semanticChecker.js",
+    "data:corrections": "node applyCorrections.js",
+    "data:meaning": "node scripts/applyMeaningCorrections.js",
+    "data:pipeline": "node semanticChecker.js && node applyCorrections.js && node scripts/applyMeaningCorrections.js --apply",
     "build": "cd ydt-kelime-pratigi && npm ci && npm run build"
   },
   "dependencies": {
@@ -21,6 +29,7 @@
     "nodemailer": "^8.0.2",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "pino": "^9.5.0",
     "socket.io": "^4.8.3",
     "sqlite3": "^5.1.6",
     "uuid": "^9.0.1"

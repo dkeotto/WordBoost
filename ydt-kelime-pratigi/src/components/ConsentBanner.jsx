@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { getConsentStatus, setConsentStatus, subscribeConsentDialogOpen } from "../utils/consentStorage";
 
 export default function ConsentBanner() {
-  const [status, setStatus] = useState(() => getConsentStatus().status);
+  const [, setStatus] = useState(() => getConsentStatus().status);
   const [isOpen, setIsOpen] = useState(() => getConsentStatus().status === "unknown");
   /** Navbar’dan “çerez aç” ile hemen göster; ilk girişte kısa gecikme + hafif animasyon */
   const [instantReveal, setInstantReveal] = useState(false);

@@ -11,7 +11,7 @@ const MarkdownImage = ({ src, alt, ...props }) => {
     if (!src) return;
     const a = document.createElement("a");
     a.href = src;
-    a.download = (alt || "gorsel").replace(/[^a-zA-Z0-9_\-]/g, "_") + ".png";
+    a.download = (alt || "gorsel").replace(/[^a-zA-Z0-9_-]/g, "_") + ".png";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -125,7 +125,6 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
   const bottomRef = useRef(null);
   const thinkingTimerRef = useRef(null);
   const fileInputRef = useRef(null);
-  const imgInputRef = useRef(null);
 
   const downloadPdf = useCallback(async (title, body) => {
     const bytes = await makePdfBytesFromText(title, body);

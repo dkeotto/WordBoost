@@ -25,3 +25,11 @@ ydt-kelime-pratigi/.env
 *.njsproj
 *.sln
 *.sw?
+
+# Build output (deploy sırasında nixpacks build fazı üretir)
+ydt-kelime-pratigi/dist
+
+# Yerel veri / üretilen dosyalar
+database.db
+semantic_suggestions.json
+scratch/

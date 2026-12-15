@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { apiUrl } from '../utils/apiUrl';
 
@@ -218,7 +218,7 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
         <div className="painting-canvas" style={{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }}>
           {currentPainting && (
             <img
-              src={imgError ? fallbackUrl : currentPainting.url}
+              src={imgError ? getFallback(currentPainting?.id || 1) : currentPainting.url}
               alt="Keşfediliyor..."
               className="painting-image"
               onLoad={() => setImgLoaded(true)}
