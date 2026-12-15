@@ -169,7 +169,10 @@ function createApp() {
     cors({
       origin: (origin, callback) => {
         if (isAllowedOrigin(origin)) return callback(null, true);
-        return callback(new Error('CORS: bu kaynak izinli değil'));
+        const err = new Error('CORS: bu kaynak izinli değil');
+        err.status = 403;
+        err.code = 'CORS_FORBIDDEN';
+        return callback(err);
       },
       credentials: true,
       methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -249,6 +252,11 @@ function createApp() {
   // Merkezi hata yakalayıcı (request id ile)
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err && err.code === 'CORS_FORBIDDEN') {
+      logger.warn({ reqId: req.id, origin: req.headers.origin }, 'cors-rejected');
+      if (res.headersSent) return next(err);
+      return res.status(403).json({ error: 'Bu kaynaktan erişime izin verilmiyor', requestId: req.id });
+    }
     logger.error({ reqId: req.id, err: err && err.message ? err.message : String(err) }, 'unhandled-error');
     if (res.headersSent) return next(err);
     res.status(500).json({ error: 'Sunucu hatası', requestId: req.id });
