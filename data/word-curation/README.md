@@ -1,6 +1,6 @@
 # Kelime listesi kürasyonu
 
-`words_fixed.js` elle düzenlenmez; bu klasördeki girdilerden üretilir:
+`data/words.js` elle düzenlenmez; bu klasördeki girdilerden üretilir:
 
 ```
 node scripts/word-curation/build.js <canli-dokum.json> --write

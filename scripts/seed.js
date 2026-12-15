@@ -1,11 +1,11 @@
 /**
- * BOŞ bir veritabanına words_fixed.js içeriğini yükler (yerel geliştirme / ilk kurulum).
+ * BOŞ bir veritabanına data/words.js içeriğini yükler (yerel geliştirme / ilk kurulum).
  * Mevcut Word koleksiyonunu SİLER; canlı veritabanında kullanmayın.
  * Canlı veritabanını güncellemek için: node scripts/word-curation/migrate.js
  */
 require('dotenv').config();
 const mongoose = require('mongoose');
-const { Word } = require('./src/models');
+const { Word } = require('../src/models');
 
 async function seed() {
   try {
@@ -17,7 +17,7 @@ async function seed() {
     await Word.deleteMany({});
 
     console.log('Yeni kelimeler ekleniyor...');
-    const rawWords = require('./words_fixed');
+    const rawWords = require('../data/words');
     const validWords = Array.isArray(rawWords) ? rawWords.filter((w) => w && w.term && w.meaning) : [];
     await Word.insertMany(validWords);
 
