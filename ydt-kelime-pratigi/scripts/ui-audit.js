@@ -49,6 +49,8 @@
       document.querySelectorAll("button, a[href], select, input:not([type=hidden]), [role=button]").forEach((el) => {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || isHidden(el)) return;
+        // Metin içindeki satır içi bağlantılar (WCAG 2.5.8 istisnası) sayılmaz
+        if (el.tagName === "A" && getComputedStyle(el).display === "inline") return;
         if (r.width < 44 || r.height < 44) smallTargets.add(`${label(el)} ${Math.round(r.width)}x${Math.round(r.height)}`);
       });
     }
@@ -66,3 +68,31 @@
     };
   };
 })();
+
+// Clicks every navbar link once, audits each view. Usage: await wbAuditAll()
+window.wbAuditAll = async function () {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelector('[aria-label="Çerez bildirimi"]')?.remove();
+  const root = document.querySelector('.nav-menu--portal') || document.querySelector('.nav-menu');
+  const labels = [...new Set([...root.querySelectorAll('.nav-link')]
+    .map((b) => b.textContent.trim())
+    .filter((t) => t && !/GİRİŞ|Çıkış|🍪/i.test(t)))];
+  const out = {};
+  for (const label of labels) {
+    const r = document.querySelector('.nav-menu--portal') || document.querySelector('.nav-menu');
+    const btn = [...r.querySelectorAll('.nav-link')].find((b) => b.textContent.trim() === label);
+    if (!btn) continue;
+    btn.click();
+    await sleep(900);
+    document.querySelector('.nav-menu-drawer.open .nav-menu-close-btn')?.click();
+    await sleep(300);
+    const a = window.wbAudit();
+    const h1 = document.querySelector('main h1, main h2');
+    out[label] = {
+      heading: h1 ? h1.textContent.trim().slice(0, 30) : '',
+      overflowX: a.overflowX.slice(0, 6),
+      small: a.smallTargets.slice(0, 8),
+    };
+  }
+  return out;
+};

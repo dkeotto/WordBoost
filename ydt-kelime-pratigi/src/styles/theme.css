@@ -501,3 +501,270 @@ select option {
   overflow-wrap: break-word;
   hyphens: auto;
 }
+
+/* ==========================================================================
+   2. aşama — diğer sayfalar
+   ========================================================================== */
+
+/* ---- Ortak sayfa kabuğu ------------------------------------------------
+   Sayfaların dış kutusu her yerde aynı yüzey, kenarlık ve köşe yarıçapında.
+   Telefonda dış kutu düzleşir; içerik ekran genişliğini kullanır. */
+.test-setup,
+.dashboard-view,
+.leaderboard-view,
+.synonyms-view,
+.room-menu {
+  width: 100%;
+  max-width: var(--wb-content-max);
+  margin-left: auto;
+  margin-right: auto;
+  background: linear-gradient(165deg, var(--wb-surface-2) 0%, var(--wb-surface) 100%);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-lg);
+  box-shadow: var(--wb-shadow-2);
+}
+
+.dashboard-view,
+.leaderboard-view {
+  max-width: 1100px;
+}
+
+.word-list,
+.wrong-words,
+.matching-game,
+.draw-reveal-game,
+.ai-writing,
+.ai-chat-root,
+.classroom-view {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 639px) {
+  .test-setup,
+  .dashboard-view,
+  .leaderboard-view,
+  .synonyms-view,
+  .room-menu {
+    padding: var(--wb-space-2) 0 var(--wb-space-4);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Sayfa başlıkları: tek ölçek */
+main h2 {
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.word-list > h2,
+.wrong-words > h2,
+.test-setup > h2,
+.leaderboard-view > h2,
+.synonyms-view > h2,
+.room-menu > h2,
+.dashboard-view h1 {
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.9rem);
+  letter-spacing: -0.3px;
+}
+
+/* ---- Dokunmatik ekranlarda dokunma alanı en az 44px -------------------- */
+@media (max-width: 1023px) {
+  /* :where() ile düşük öncelik: sayfaya özel kurallar (ör. oyun kartları) bunu ezebilir */
+  main :where(button:not(.flashcard):not(.dash-heat-cell)),
+  main :where(select),
+  main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"])),
+  .login-modal :where(button),
+  .login-modal :where(input:not([type="checkbox"]):not([type="radio"])) {
+    min-height: var(--wb-tap);
+  }
+
+  main .fav-btn,
+  main .list-speak-btn,
+  main .sp-tts-btn,
+  main .sp-fav-btn,
+  main .ai-chat-sidebar-close,
+  main .ai-chat-link-btn--compact,
+  .login-modal .close-btn {
+    min-width: var(--wb-tap);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  main .dash-goal-edit {
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  main .sp-mode-tab {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  main select {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* ---- Kelime listeleri ---------------------------------------------------- */
+.word-list .search-box,
+.wrong-words .search-box {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-3);
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md);
+}
+
+.word-list .search-box input,
+.word-list .search-box select,
+.wrong-words .search-box input,
+.wrong-words .search-box select {
+  min-height: var(--wb-tap);
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-3);
+  border: 1px solid var(--wb-border-strong);
+  color: var(--wb-text);
+}
+
+@media (max-width: 479px) {
+  .word-list .search-box,
+  .wrong-words .search-box {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Panel: aktivite ızgarası haftalık 7 satır (yana kaymaz) ----------- */
+.dash-heatmap-grid {
+  grid-template-columns: none;
+  grid-template-rows: repeat(7, 10px);
+  grid-auto-flow: column;
+  grid-auto-columns: 10px;
+}
+
+@media (max-width: 768px) {
+  .dash-heatmap-grid {
+    grid-template-rows: repeat(7, 12px);
+    grid-auto-columns: 12px;
+    gap: 3px;
+  }
+
+  .dash-heat-cell {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* ---- Büyük ekran: sayfalar biraz genişler ------------------------------ */
+@media (min-width: 1600px) {
+  .word-list,
+  .wrong-words {
+    max-width: 1200px;
+  }
+}
+
+/* Panel özet kartları: telefonda 2x2 ızgara */
+@media (max-width: 639px) {
+  .dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wb-space-2);
+  }
+
+  .dashboard-cards .dashboard-card {
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dash-heatmap-grid {
+    grid-template-rows: repeat(7, 16px);
+    grid-auto-columns: 16px;
+    gap: 4px;
+  }
+
+  .dash-heatmap-grid .dash-heat-cell {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+}
+
+/* ---- Test ekranı --------------------------------------------------------- */
+.test-mode {
+  width: 100%;
+  max-width: var(--wb-content-max);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.test-mode .test-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--wb-space-3);
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border-radius: var(--wb-radius-pill);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--wb-border);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--wb-muted);
+}
+
+.test-mode .test-header span:last-child {
+  color: var(--wb-success);
+}
+
+.test-mode h3 {
+  font-size: clamp(1.6rem, 1.1rem + 2.4vw, 3rem);
+  color: var(--wb-primary);
+  overflow-wrap: break-word;
+}
+
+/* ---- Eşleştirme oyunu: kartlar sütunu doldurur, yazı kesilmez -------- */
+.matching-game .matching-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wb-space-3);
+}
+
+.matching-game .matching-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  min-height: 96px;
+  padding: var(--wb-space-2);
+  border-radius: var(--wb-radius-md);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  line-height: 1.25;
+}
+
+@media (max-width: 639px) {
+  .matching-game .matching-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--wb-space-2);
+  }
+
+  .matching-game .matching-card {
+    min-height: 76px;
+    font-size: 0.78rem;
+    letter-spacing: 0;
+  }
+}
+
+@media (min-width: 1600px) {
+  .matching-game .matching-card {
+    min-height: 120px;
+  }
+}
