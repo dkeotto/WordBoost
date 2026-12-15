@@ -529,20 +529,6 @@ main {
   margin-bottom: 0.5rem;
 }
 
-.flashcard-container {
-  width: 100%;
-  max-width: 600px;
-  perspective: 1000px;
-  margin: 10px auto;
-  position: relative;
-  transition: transform 0.3s ease;
-}
-
-.flashcard-container:hover {
-  transform: translateY(-5px);
-  /* Her şey birlikte yukarı kalkar */
-}
-
 /* Flashcard Container & Hover Effects */
 .flashcard-container {
   width: 100%;

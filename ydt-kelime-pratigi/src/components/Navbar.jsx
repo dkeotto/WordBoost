@@ -462,7 +462,15 @@ const Navbar = ({
             {!logoFailed && <span className="navbar-wordmark">WordBoost</span>}
           </div>
 
-          <div className={`menu-icon ${isMenuOpen ? 'open' : ''}`} onClick={toggleMenu}>
+          <div
+            className={`menu-icon ${isMenuOpen ? 'open' : ''}`}
+            onClick={toggleMenu}
+            role="button"
+            tabIndex={0}
+            aria-label={isMenuOpen ? 'Menüyü kapat' : 'Menüyü aç'}
+            aria-expanded={isMenuOpen}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMenu(); } }}
+          >
             <div className="bar1"></div>
             <div className="bar2"></div>
             <div className="bar3"></div>

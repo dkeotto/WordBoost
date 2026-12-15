@@ -351,10 +351,31 @@
 
   .menu-icon {
     display: flex;
+    align-items: center;
+    justify-content: center;
     position: absolute;
-    right: 20px;
-    top: 20px;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     z-index: 1003;
+  }
+
+  .menu-icon .bar1,
+  .menu-icon .bar2,
+  .menu-icon .bar3 {
+    width: 26px;
+    margin: 3px 0;
+  }
+
+  .menu-icon.open .bar1 {
+    transform: rotate(-45deg) translate(-3px, 4px);
+  }
+
+  .menu-icon.open .bar3 {
+    transform: rotate(45deg) translate(-3px, -4px);
   }
 
   .nav-menu-backdrop {
@@ -421,22 +442,26 @@
   }
 
   .user-controls--guest {
-    width: 80%;
-    max-width: 360px;
+    width: 100%;
+    max-width: none;
     justify-content: center;
     flex-wrap: wrap;
   }
 
   .user-controls--guest .login-btn {
     width: 100%;
-    max-width: 360px;
+    max-width: none;
+    justify-content: center;
+    background: linear-gradient(45deg, #FF9F1C, #FF4500);
+    border-color: transparent;
+    color: #fff;
   }
 
   .user-controls:not(.user-controls--guest) {
     flex-direction: column;
     gap: 10px;
     width: 100%;
-    max-width: 360px;
+    max-width: none;
   }
 
   .user-controls:not(.user-controls--guest) .user-controls-meta,
@@ -450,9 +475,7 @@
     left: auto;
     right: auto;
     width: 100%;
-    max-width: 360px;
-    margin-left: auto;
-    margin-right: auto;
+    max-width: none;
   }
 
   /* 961–1320px: hamburger açık; Listeler için absolute dropdown overflow ile kesiliyordu */
@@ -461,37 +484,41 @@
     align-items: stretch;
   }
 
+  /* Çekmece öğeleri: hepsi aynı genişlikte, aynı yükseklikte, sola hizalı satırlar */
   .nav-link,
   .dropdown-title {
-    width: 80%;
-    max-width: 360px;
-    margin-left: auto;
-    margin-right: auto;
-    justify-content: center;
-    padding: 1rem;
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    justify-content: flex-start;
+    gap: 0.6rem;
+    min-height: 52px;
+    padding: 0.8rem 1rem;
     font-size: 1rem;
-    background: rgba(255, 255, 255, 0.05);
+    text-align: left;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
     box-sizing: border-box;
   }
 
   .dropdown-title {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 4px;
-    border: 1px solid rgba(255, 159, 28, 0.25);
-    border-radius: 12px;
     color: #ffcc80;
     touch-action: manipulation;
     -webkit-tap-highlight-color: rgba(255, 159, 28, 0.15);
   }
 
   .dropdown-title::after {
-    content: "▼";
+    content: "▾";
     display: block;
-    font-size: 0.75rem;
-    margin-top: 2px;
-    color: rgba(255, 255, 255, 0.85);
+    margin-left: auto;
+    margin-top: 0;
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.7);
   }
 
   .dropdown.open .dropdown-title::after {
@@ -505,9 +532,9 @@
     top: auto;
     transform: none;
     width: 100%;
-    max-width: 360px;
-    margin: 10px auto 0;
-    padding: 10px;
+    max-width: none;
+    margin: 8px 0 0;
+    padding: 8px;
     background: rgba(30, 30, 30, 0.98);
     border: 1px solid rgba(255, 159, 28, 0.28);
     border-radius: 12px;
@@ -526,7 +553,14 @@
     width: 100%;
     max-width: none;
     margin: 0;
-    background: rgba(255, 159, 28, 0.1);
+    min-height: 48px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid transparent;
+  }
+
+  .dropdown-content .nav-link.active {
+    background: rgba(255, 159, 28, 0.14);
+    border-color: rgba(255, 159, 28, 0.5);
   }
 
   /* Portal mobil menü: tam ekran çekmece + üstte ✕ (aşağı kaydırınca navbar kaybolsa da kapanır) */
@@ -635,7 +669,9 @@
     transition: none;
     box-shadow: none;
     border-bottom: none;
+    padding: 16px;
     padding-bottom: max(24px, calc(16px + env(safe-area-inset-bottom, 0px)));
+    gap: 8px;
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;

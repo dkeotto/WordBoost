@@ -15,6 +15,9 @@ const Flashcard = memo(({
   speakWord
 }) => {
   const isFavorite = (favorites || []).some(w => w.term === word.term);
+  const termLen = (word.term || "").length;
+  const termSize = termLen > 18 ? "is-xlong" : termLen > 12 ? "is-long" : "";
+  const meaningSize = (word.meaning || "").length > 45 ? "is-long" : "";
 
   return (
     <div className="flashcard-container">
@@ -64,13 +67,13 @@ const Flashcard = memo(({
               </button>
             </div>
 
-            <h2 className="flashcard-term">{word.term}</h2>
+            <h2 className={`flashcard-term ${termSize}`}>{word.term}</h2>
             <p className="hint-text">↻ Anlamını görmek için dokun</p>
           </div>
 
           <div className="card-back" aria-hidden={!isFlipped}>
             <span className="flashcard-back-label">Türkçe anlamı</span>
-            <h3 className="flashcard-meaning">{word.meaning}</h3>
+            <h3 className={`flashcard-meaning ${meaningSize}`}>{word.meaning}</h3>
             <span className="flashcard-back-term">{word.term}</span>
           </div>
         </div>

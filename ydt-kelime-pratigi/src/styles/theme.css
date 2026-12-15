@@ -1,0 +1,503 @@
+/* ==========================================================================
+   WordBoost tasarım katmanı
+   App.css ve bileşen CSS'lerinden SONRA yüklenir; ortak renkleri, yazı
+   ölçeğini, boşlukları ve sayfa düzenlerini tek yerden belirler.
+
+   Kırılım noktaları (yalnızca bunlar kullanılır):
+     telefon  < 640px
+     tablet   640–1023px
+     masaüstü 1024–1599px
+     büyük ekran / akıllı tahta ≥ 1600px
+   Menü 1100px altında çekmeceye dönüşür.
+   ========================================================================== */
+
+:root {
+  --wb-bg: #121212;
+  --wb-surface: #1b1b1b;
+  --wb-surface-2: #232323;
+  --wb-surface-3: #2c2c2c;
+  --wb-border: rgba(255, 255, 255, 0.08);
+  --wb-border-strong: rgba(255, 255, 255, 0.14);
+  --wb-text: #ffffff;
+  --wb-muted: #a8a8a8;
+  --wb-primary: #FF9F1C;
+  --wb-secondary: #FFB300;
+  --wb-primary-soft: rgba(255, 159, 28, 0.12);
+  --wb-primary-line: rgba(255, 159, 28, 0.45);
+  --wb-success: #2ECC71;
+  --wb-danger: #E74C3C;
+
+  --wb-radius-sm: 12px;
+  --wb-radius-md: 16px;
+  --wb-radius-lg: 24px;
+  --wb-radius-pill: 999px;
+
+  --wb-space-1: 0.25rem;
+  --wb-space-2: 0.5rem;
+  --wb-space-3: 0.75rem;
+  --wb-space-4: 1rem;
+  --wb-space-5: 1.5rem;
+  --wb-space-6: 2rem;
+
+  --wb-shadow-1: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --wb-shadow-2: 0 18px 44px rgba(0, 0, 0, 0.45);
+
+  --wb-content-max: 720px;
+  --wb-header-h: 64px;
+  --wb-tap: 44px;
+}
+
+/* Yazı ölçeği: 1600px altına kadar 16px (sahibin masaüstündeki görünüm korunur),
+   büyük ekran ve akıllı tahtada büyür. rem kullanan her şey birlikte büyür. */
+html {
+  font-size: 16px;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --wb-content-max: 960px;
+    --wb-header-h: 76px;
+  }
+  html {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 2400px) {
+  :root {
+    --wb-content-max: 1200px;
+  }
+  html {
+    font-size: 26px;
+  }
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(255, 159, 28, 0.08), transparent 70%),
+    var(--wb-bg);
+  background-attachment: fixed;
+  color: var(--wb-text);
+}
+
+::selection {
+  background: rgba(255, 159, 28, 0.35);
+  color: #fff;
+}
+
+/* ---- Ortak küçük bileşenler ------------------------------------------- */
+
+/* Kelime listelerindeki seviye rozeti */
+.level {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--wb-radius-pill);
+  background: var(--wb-primary-soft);
+  border: 1px solid var(--wb-primary-line);
+  color: var(--wb-primary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  vertical-align: middle;
+}
+
+/* Açılır listeler: her yerde aynı koyu görünüm */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background: var(--wb-surface-2);
+  color: var(--wb-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Üst menü (navbar) -------------------------------------------------- */
+
+.navbar {
+  background: rgba(14, 14, 14, 0.86);
+  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  backdrop-filter: saturate(140%) blur(14px);
+  border-bottom: 1px solid rgba(255, 159, 28, 0.16);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+
+.navbar-container {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 1321px) {
+  .nav-menu > .nav-item > .nav-link,
+  .nav-menu > .nav-item > .dropdown-title {
+    border-radius: var(--wb-radius-pill);
+  }
+}
+
+.dropdown-content {
+  background: rgba(24, 24, 24, 0.98);
+  border-color: rgba(255, 159, 28, 0.22);
+  border-radius: var(--wb-radius-md);
+  box-shadow: var(--wb-shadow-2);
+}
+
+.dropdown-content .nav-link {
+  border-radius: var(--wb-radius-sm);
+}
+
+/* Telefon ve tablette başlık tam genişlikte, kenar boşluğu olmadan */
+@media (max-width: 1023px) {
+  .app {
+    padding: 0;
+  }
+
+  .header {
+    padding: 0;
+    gap: 0;
+  }
+
+  .navbar {
+    min-height: 64px;
+  }
+
+  .navbar-logo-img {
+    height: 40px;
+  }
+}
+
+/* Çekmece açıkken: daha geniş tablet ekranında panel 420px kalır */
+.nav-menu-drawer-panel {
+  background: linear-gradient(180deg, #151515 0%, #101010 100%);
+  border-right: 1px solid rgba(255, 159, 28, 0.14);
+}
+
+.nav-menu--portal .nav-item.nav-more,
+.nav-menu--portal .nav-item.nav-lists {
+  margin: 0;
+}
+
+.nav-menu--portal .dropdown-title::after {
+  transition: transform 0.2s ease;
+}
+
+@media (max-width: 1320px) {
+  .nav-cookie-mini {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ---- Çalışma ekranı ------------------------------------------------------
+   Amaç: başlık, istatistik, kart ve cevap düğmeleri her cihazda kaydırmadan
+   tek ekrana sığsın. Kart yüksekliği ekran yüksekliğinden hesaplanır:
+   --wb-practice-chrome = kart dışındaki her şeyin toplam yüksekliği.
+   ------------------------------------------------------------------------- */
+
+.practice {
+  --wb-practice-chrome: 29rem;
+  width: 100%;
+  max-width: var(--wb-content-max);
+  gap: var(--wb-space-3);
+  margin: 0 auto;
+}
+
+.practice > h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+}
+
+/* İstatistik çubuğu: üç küçük kutu + sıfırla, altında seviye seçimi */
+.practice .stats-container {
+  margin: 0;
+  padding: var(--wb-space-3);
+  gap: var(--wb-space-3);
+  max-width: none;
+  background: linear-gradient(160deg, var(--wb-surface-2), var(--wb-surface));
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md);
+  box-shadow: var(--wb-shadow-1);
+}
+
+.practice .stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: var(--wb-space-2);
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+
+.practice .stat {
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--wb-radius-sm);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--wb-border);
+}
+
+.practice .stat span {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--wb-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.practice .stat strong {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.practice .stat.known strong {
+  color: var(--wb-success);
+}
+
+.practice .stat.unknown strong {
+  color: var(--wb-danger);
+}
+
+.practice .reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: stretch;
+  min-height: var(--wb-tap);
+  padding: 0 14px;
+  border-radius: var(--wb-radius-sm);
+  font-size: 0.78rem;
+  letter-spacing: 0.3px;
+  box-shadow: none;
+}
+
+.practice .reset-btn .reset-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.practice .level-selector-embedded {
+  padding-top: var(--wb-space-3);
+  gap: var(--wb-space-3);
+  justify-content: center;
+}
+
+.practice .level-selector-embedded label {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.practice .level-selector-embedded select {
+  max-width: 260px;
+  min-height: var(--wb-tap);
+  border-radius: var(--wb-radius-sm);
+  background-color: var(--wb-surface-3);
+  border: 1px solid var(--wb-border-strong);
+  font-size: 0.95rem;
+}
+
+.practice .progress {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--wb-muted);
+  letter-spacing: 0.3px;
+}
+
+/* Kart: yükseklik ekrana göre */
+.practice .flashcard-container {
+  margin: 0 auto;
+  max-width: none;
+}
+
+.practice .flashcard-container .flashcard {
+  height: clamp(200px, calc(100dvh - var(--wb-practice-chrome)), 34rem);
+  margin-bottom: 0;
+}
+
+.practice .flashcard-container .card-front h2.flashcard-term {
+  font-size: clamp(2rem, 1.2rem + 4vw, 4.5rem);
+}
+
+.practice .flashcard-container .card-back h3.flashcard-meaning {
+  font-size: clamp(1.5rem, 1rem + 2.6vw, 3rem);
+}
+
+.practice .extra-info-buttons {
+  margin-top: var(--wb-space-3);
+  flex-direction: row;
+  gap: var(--wb-space-2);
+}
+
+.practice .extra-info-buttons .info-btn {
+  flex: 1;
+  min-height: var(--wb-tap);
+  max-width: 240px;
+}
+
+/* Cevap ve gezinme düğmeleri */
+.practice .controls {
+  width: 100%;
+  max-width: none;
+  gap: var(--wb-space-2);
+}
+
+.practice .answer-buttons,
+.practice .nav-buttons {
+  display: flex;
+  width: 100%;
+  gap: var(--wb-space-2);
+}
+
+.practice .answer-buttons button,
+.practice .nav-buttons button {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  border-radius: var(--wb-radius-md);
+  letter-spacing: 0.4px;
+}
+
+.practice .answer-buttons button {
+  min-height: 56px;
+  padding: 0 12px;
+  font-size: 1rem;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.practice .btn-known {
+  background: linear-gradient(135deg, #22b562, #2ecc71);
+}
+
+.practice .btn-unknown {
+  background: linear-gradient(135deg, #c0392b, #e74c3c);
+}
+
+.practice .nav-buttons button {
+  min-height: var(--wb-tap);
+  padding: 0 12px;
+  font-size: 0.85rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--wb-border);
+  box-shadow: none;
+}
+
+/* Telefon */
+@media (max-width: 639px) {
+  main {
+    padding: var(--wb-space-3) var(--wb-space-3) max(var(--wb-space-4), env(safe-area-inset-bottom, 0px));
+  }
+
+  .practice {
+    --wb-practice-chrome: 29rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .practice .stat strong {
+    font-size: 1.1rem;
+  }
+
+  .practice .reset-btn {
+    width: 44px;
+    padding: 0;
+  }
+
+  .practice .reset-btn .reset-label {
+    display: none;
+  }
+
+  .practice .stat {
+    padding: 6px 4px;
+  }
+
+  .practice .stat span {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+  }
+
+  .practice .stats {
+    gap: 6px;
+  }
+
+  .practice .stats-container {
+    padding: 10px;
+  }
+
+  .practice .level-selector-embedded label {
+    display: none;
+  }
+
+  .practice .level-selector-embedded select {
+    max-width: none;
+  }
+}
+
+/* Tablet */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .practice {
+    --wb-practice-chrome: 31rem;
+    max-width: 680px;
+  }
+}
+
+/* Büyük ekran / akıllı tahta */
+@media (min-width: 1600px) {
+  .practice {
+    --wb-practice-chrome: 28rem;
+  }
+
+  .practice .flashcard-container .flashcard {
+    max-height: none;
+    height: clamp(260px, calc(100dvh - var(--wb-practice-chrome)), 40rem);
+  }
+}
+
+.flashcard-container .flashcard-speak-btn,
+.flashcard-container .flashcard-fav-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* Uzun kelime/anlamda yazı küçülür, kelime ortadan bölünmez */
+.practice .flashcard-container .card-front h2.flashcard-term.is-long {
+  font-size: clamp(1.6rem, 0.9rem + 3.4vw, 3.6rem);
+}
+
+.practice .flashcard-container .card-front h2.flashcard-term.is-xlong {
+  font-size: clamp(1.3rem, 0.7rem + 2.6vw, 3rem);
+}
+
+.practice .flashcard-container .card-back h3.flashcard-meaning.is-long {
+  font-size: clamp(1.15rem, 0.9rem + 1.4vw, 2.1rem);
+}
+
+.flashcard-container h2.flashcard-term,
+.flashcard-container h3.flashcard-meaning {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
