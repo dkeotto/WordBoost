@@ -30,6 +30,7 @@ import { buildSynonymQuestionPool, buildPhrasalQuestionPool } from "./utils/ques
 import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
 import { playSound, generateOptions } from "./utils/gameUtils";
+import { applySeo } from "./seo/applySeo";
 import "./App.css";
 
 
@@ -1672,6 +1673,7 @@ function App() {
   const [words, setWords] = useState([]);
   const [user, setUser] = useState(null);
   const [currentView, setCurrentView] = useState(() => readInitialViewFromUrl());
+  useEffect(() => { applySeo(currentView); }, [currentView]);
   const [siteInfoTab, setSiteInfoTab] = useState(() =>
     readInitialViewFromUrl() === "site-info" ? readSiteInfoTabFromUrl() : "features"
   );
