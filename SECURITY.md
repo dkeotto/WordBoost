@@ -1,3 +1,34 @@
+# Güvenlik Politikası
+
+## Desteklenen sürümler
+
+Aktif olarak `main` dalı ve en son yayınlanan sürüm desteklenir.
+
+## Güvenlik açığı bildirimi
+
+Bir güvenlik açığı keşfettiyseniz **herkese açık issue açmayın**. Bunun yerine
+aşağıdaki adrese e-posta gönderin:
+
+- **E-posta:** wordboost.team@gmail.com
+
+Lütfen şunları ekleyin:
+
+- Açığın kısa tanımı ve etki alanı
+- Yeniden üretme adımları (PoC)
+- Etkilenen sürüm / commit
+- Varsa önerdiğiniz çözüm
+
+İlk yanıt için hedefimiz 72 saattir. Doğrulanan açıklar için düzeltme yayınlanana
+kadar sorumlu bir açıklama süreci izlenir.
+
+## Kapsam dışı
+
+- Sosyal mühendislik saldırıları
+- Hizmet dışı bırakma (DoS) testleri
+- Üçüncü taraf servislerin (Google, Paddle, Vercel, Railway) kendi açıkları
+
+---
+
 # Guvenlik notlari
 
 ## API anahtarlari ve .env

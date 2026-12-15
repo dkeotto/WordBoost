@@ -180,7 +180,7 @@ const DashboardView = ({ stats, words = [], practiceHistory, wrongWords, moduleS
     practiceHistory.forEach((item) => {
       if (!item?.known) return;
       const lvl = wordLevels.get(item.term) || "B1";
-      if (!counts.hasOwnProperty(lvl)) return;
+      if (!Object.hasOwn(counts, lvl)) return;
       counts[lvl]++;
     });
     const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
@@ -236,17 +236,6 @@ const DashboardView = ({ stats, words = [], practiceHistory, wrongWords, moduleS
     localStorage.setItem("wb_daily_goal", String(v));
     setEditingGoal(false);
   };
-
-  // Heatmap month labels (show label at first cell of each month)
-  const heatMonthLabels = useMemo(() => {
-    const labels = [];
-    let last = -1;
-    heatmap.forEach((d, i) => {
-      if (d.month !== last) { labels[i] = MONTHS_TR[d.month]; last = d.month; }
-      else labels[i] = null;
-    });
-    return labels;
-  }, [heatmap]);
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -376,7 +365,7 @@ const DashboardView = ({ stats, words = [], practiceHistory, wrongWords, moduleS
             </div>
             <div className="dash-heatmap-wrap">
               <div className="dash-heatmap-grid">
-                {heatmap.map((d, i) => (
+                {heatmap.map((d) => (
                   <div
                     key={d.key}
                     className="dash-heat-cell"

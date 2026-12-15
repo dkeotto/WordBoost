@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "eslint . && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "gold:report": "node ./scripts/gold-dataset-report.mjs"
