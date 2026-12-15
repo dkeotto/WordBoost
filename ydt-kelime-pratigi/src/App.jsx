@@ -32,6 +32,7 @@ import { BADGES } from "./constants/badges";
 import { playSound, generateOptions } from "./utils/gameUtils";
 import { applySeo } from "./seo/applySeo";
 import "./App.css";
+import "./styles/theme.css";
 
 
 /** Production’da API Vercel proxy ile aynı origin; Socket.io ise Railway’e doğrudan (VITE_SOCKET_URL). */

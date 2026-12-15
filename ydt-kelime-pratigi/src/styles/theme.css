@@ -1,0 +1,125 @@
+/* ==========================================================================
+   WordBoost tasarım katmanı
+   App.css ve bileşen CSS'lerinden SONRA yüklenir; ortak renkleri, yazı
+   ölçeğini, boşlukları ve sayfa düzenlerini tek yerden belirler.
+
+   Kırılım noktaları (yalnızca bunlar kullanılır):
+     telefon  < 640px
+     tablet   640–1023px
+     masaüstü 1024–1599px
+     büyük ekran / akıllı tahta ≥ 1600px
+   Menü 1100px altında çekmeceye dönüşür.
+   ========================================================================== */
+
+:root {
+  --wb-bg: #121212;
+  --wb-surface: #1b1b1b;
+  --wb-surface-2: #232323;
+  --wb-surface-3: #2c2c2c;
+  --wb-border: rgba(255, 255, 255, 0.08);
+  --wb-border-strong: rgba(255, 255, 255, 0.14);
+  --wb-text: #ffffff;
+  --wb-muted: #a8a8a8;
+  --wb-primary: #FF9F1C;
+  --wb-secondary: #FFB300;
+  --wb-primary-soft: rgba(255, 159, 28, 0.12);
+  --wb-primary-line: rgba(255, 159, 28, 0.45);
+  --wb-success: #2ECC71;
+  --wb-danger: #E74C3C;
+
+  --wb-radius-sm: 12px;
+  --wb-radius-md: 16px;
+  --wb-radius-lg: 24px;
+  --wb-radius-pill: 999px;
+
+  --wb-space-1: 0.25rem;
+  --wb-space-2: 0.5rem;
+  --wb-space-3: 0.75rem;
+  --wb-space-4: 1rem;
+  --wb-space-5: 1.5rem;
+  --wb-space-6: 2rem;
+
+  --wb-shadow-1: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --wb-shadow-2: 0 18px 44px rgba(0, 0, 0, 0.45);
+
+  --wb-content-max: 720px;
+  --wb-header-h: 64px;
+  --wb-tap: 44px;
+}
+
+/* Yazı ölçeği: 1600px altına kadar 16px (sahibin masaüstündeki görünüm korunur),
+   büyük ekran ve akıllı tahtada büyür. rem kullanan her şey birlikte büyür. */
+html {
+  font-size: 16px;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --wb-content-max: 960px;
+    --wb-header-h: 76px;
+  }
+  html {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 2400px) {
+  :root {
+    --wb-content-max: 1200px;
+  }
+  html {
+    font-size: 26px;
+  }
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(255, 159, 28, 0.08), transparent 70%),
+    var(--wb-bg);
+  background-attachment: fixed;
+  color: var(--wb-text);
+}
+
+::selection {
+  background: rgba(255, 159, 28, 0.35);
+  color: #fff;
+}
+
+/* ---- Ortak küçük bileşenler ------------------------------------------- */
+
+/* Kelime listelerindeki seviye rozeti */
+.level {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--wb-radius-pill);
+  background: var(--wb-primary-soft);
+  border: 1px solid var(--wb-primary-line);
+  color: var(--wb-primary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  vertical-align: middle;
+}
+
+/* Açılır listeler: her yerde aynı koyu görünüm */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background: var(--wb-surface-2);
+  color: var(--wb-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
