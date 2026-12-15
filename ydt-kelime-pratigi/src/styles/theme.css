@@ -573,7 +573,7 @@ main h2 {
 }
 
 /* ---- Dokunmatik ekranlarda dokunma alanı en az 44px -------------------- */
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (pointer: coarse) {
   /* :where() ile düşük öncelik: sayfaya özel kurallar (ör. oyun kartları) bunu ezebilir */
   main :where(button:not(.flashcard):not(.dash-heat-cell)),
   main :where(select),
@@ -766,5 +766,79 @@ main h2 {
 @media (min-width: 1600px) {
   .matching-game .matching-card {
     min-height: 120px;
+  }
+}
+
+/* ==========================================================================
+   3. aşama — giriş penceresi, bilgi/fiyat/hukuki sayfalar, sınıf, yönetim
+   ========================================================================== */
+
+/* ---- Giriş / kayıt penceresi ------------------------------------------- */
+.login-modal {
+  width: min(92vw, 440px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border-radius: var(--wb-radius-lg);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.login-modal .tab-btn,
+.login-modal .btn-google,
+.login-modal .btn-guest,
+.login-modal input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 48px;
+  border-radius: var(--wb-radius-sm);
+}
+
+.login-modal .btn-link {
+  min-height: var(--wb-tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+.login-modal .close-btn {
+  min-width: var(--wb-tap);
+  padding: 0;
+  width: var(--wb-tap);
+  height: var(--wb-tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--wb-radius-sm);
+}
+
+.login-modal input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--wb-primary);
+}
+
+/* ---- Bilgi, fiyat ve hukuki sayfalar ----------------------------------- */
+.legal-back {
+  min-height: var(--wb-tap);
+  border-radius: var(--wb-radius-pill);
+}
+
+.site-info-linkish {
+  min-height: var(--wb-tap);
+}
+
+.site-info-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wb-space-2);
+}
+
+.site-info-footer-links a {
+  min-height: var(--wb-tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 639px) {
+  .legal-page {
+    padding-left: var(--wb-space-3);
+    padding-right: var(--wb-space-3);
   }
 }

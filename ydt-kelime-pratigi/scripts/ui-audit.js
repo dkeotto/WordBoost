@@ -45,7 +45,8 @@
       if ((r.right > W + 1 || r.left < -1) && !inFixedLayer(el)) overflowX.add(label(el));
     });
 
-    if (W < 1024) {
+    // Dokunmatik genişlik (<1024 CSS px) veya dokunmatik işaretçi: tema kuralıyla aynı koşul
+    if (window.innerWidth < 1024 || matchMedia("(pointer: coarse)").matches) {
       document.querySelectorAll("button, a[href], select, input:not([type=hidden]), [role=button]").forEach((el) => {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || isHidden(el)) return;

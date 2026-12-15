@@ -159,11 +159,6 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
 
       <section className="legal-section" aria-labelledby="plans-overview-title">
         <h2 id="plans-overview-title">Paketler</h2>
-        <p className="legal-meta">
-          Her pakette: <strong>isim</strong>, <strong>açıklama</strong> ve <strong>fiyat / satın alım notu</strong>{" "}
-          gösterilir. Sunucudaki <code>PADDLE_PRICE_IDS</code> içinde <code>displayPrice</code> alanı varsa o metin
-          önceliklidir.
-        </p>
       </section>
 
       {!manual && err && <p className="legal-note legal-note--warn">{err}</p>}
@@ -193,14 +188,6 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
         </a>
       </p>
 
-      {!manual && plans.length === 0 && err && (
-        <div className="pricing-fallback">
-          <p className="legal-note">
-            API’den plan gelmedi; yukarıda genel özet paketler gösteriliyor. Sunucuda{" "}
-            <code>PADDLE_PRICE_IDS</code> tanımlı olduğunda canlı fiyat metinleri de eklenebilir.
-          </p>
-        </div>
-      )}
 
       <PlanContactPanel className="pricing-contact-panel--page" />
 
