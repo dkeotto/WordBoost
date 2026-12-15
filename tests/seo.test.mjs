@@ -142,3 +142,38 @@ test('seviye sayfasının JS\'siz içeriği yalnızca o seviyenin kelimelerini a
   const html = injectBody(indexHtml, c1);
   assert.ok(html.includes('<div id="root"><main'));
 });
+
+test('Günün Kelimesi: bugünün sayfası ve her kelimenin kendi adresi', async () => {
+  const { wotdRoute, wotdSitemapEntries } = await import('../ydt-kelime-pratigi/src/seo/routes.js');
+  assert.strictEqual(pathForView('word-of-the-day'), '/gunun-kelimesi');
+  assert.strictEqual(pathForView('word-of-the-day', 'mitigate'), '/gunun-kelimesi/mitigate');
+  assert.deepStrictEqual(viewForPath('/gunun-kelimesi'), { view: 'word-of-the-day', siteInfoTab: null, wordLevel: null, known: true });
+  assert.deepStrictEqual(viewForPath('/Gunun-Kelimesi/Mitigate/'), { view: 'word-of-the-day', siteInfoTab: null, wordLevel: null, wotdSlug: 'mitigate', known: true });
+  // Bilinmeyen kelime: bugünün sayfasına düşer
+  assert.deepStrictEqual(viewForPath('/gunun-kelimesi/yok'), { view: 'word-of-the-day', siteInfoTab: null, wordLevel: null, known: false });
+  const r = seoForView('word-of-the-day', 'mitigate');
+  assert.match(r.title, /^mitigate ne demek\?/);
+  assert.match(r.description, /hafifletmek/);
+  assert.strictEqual(wotdRoute('yok'), null);
+  // Site haritası yalnızca yayımlanmış günleri içerir
+  assert.deepStrictEqual(wotdSitemapEntries('2026-12-17').map((e) => e.path), ['/gunun-kelimesi/mitigate', '/gunun-kelimesi/abundant']);
+  assert.strictEqual(wotdSitemapEntries('2026-12-10').length, 0);
+  assert.ok(sitemapEntries().some((e) => e.path === '/gunun-kelimesi'));
+});
+
+test('Günün Kelimesi sayfaları önceden üretilir ve site haritasına yayımlananlar girer', async () => {
+  const { wotdBody, wotdIndexBody } = await import('../ydt-kelime-pratigi/scripts/prerenderSeo.mjs');
+  const { entryBySlug } = await import('../ydt-kelime-pratigi/src/utils/wordOfTheDay.js');
+  const body = wotdBody(entryBySlug('mitigate'));
+  assert.match(body, /<h1>mitigate<\/h1>/);
+  assert.match(body, /hafifletmek, etkisini azaltmak/);
+  assert.match(body, /The new flood barriers helped mitigate/);
+  assert.match(body, /href="\/gunun-kelimesi"/);
+  const idx = wotdIndexBody('2026-12-17');
+  assert.match(idx, /href="\/gunun-kelimesi\/abundant"/);
+  assert.doesNotMatch(idx, /href="\/gunun-kelimesi\/accumulate"/);
+  const xml = buildSitemap('2026-12-17');
+  assert.match(xml, /<loc>https:\/\/wordboost\.com\.tr\/gunun-kelimesi<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/wordboost\.com\.tr\/gunun-kelimesi\/abundant<\/loc>/);
+  assert.doesNotMatch(xml, /gunun-kelimesi\/accumulate/);
+});

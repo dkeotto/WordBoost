@@ -20,7 +20,7 @@
   }
 
   function isHidden(el) {
-    if (el.closest(".nav-menu-drawer:not(.open)")) return true;
+    if (el.closest(".wbnav-drawer:not(.is-open)")) return true;
     if (el.closest("[aria-hidden='true']")) return true;
     const cs = getComputedStyle(el);
     return cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0;
@@ -56,7 +56,7 @@
       });
     }
 
-    const answers = document.querySelector(".answer-buttons");
+    const answers = document.querySelector(".home-answers, .answer-buttons");
     const term = document.querySelector(".flashcard-term, .card-front h2");
     return {
       width: W,
@@ -70,29 +70,25 @@
   };
 })();
 
-// Clicks every navbar link once, audits each view. Usage: await wbAuditAll()
+// Opens every public page by address and audits it. Usage: await wbAuditAll()
 window.wbAuditAll = async function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   document.querySelector('[aria-label="Çerez bildirimi"]')?.remove();
-  const root = document.querySelector('.nav-menu--portal') || document.querySelector('.nav-menu');
-  const labels = [...new Set([...root.querySelectorAll('.nav-link')]
-    .map((b) => b.textContent.trim())
-    .filter((t) => t && !/GİRİŞ|Çıkış|🍪/i.test(t)))];
+  const paths = ["/", "/test", "/kelimeler", "/kelimeler/ydt", "/gunun-kelimesi", "/gunun-kelimesi/mitigate",
+    "/kelimeler/synonyms", "/kelimeler/phrasal", "/synonyms", "/phrasal-verbs", "/matching", "/draw", "/speaking",
+    "/ai-writing", "/ai-chat", "/leaderboard", "/dashboard", "/classroom", "/pricing", "/bilgi", "/about"];
   const out = {};
-  for (const label of labels) {
-    const r = document.querySelector('.nav-menu--portal') || document.querySelector('.nav-menu');
-    const btn = [...r.querySelectorAll('.nav-link')].find((b) => b.textContent.trim() === label);
-    if (!btn) continue;
-    btn.click();
+  for (const path of paths) {
+    history.pushState({}, "", path);
+    dispatchEvent(new PopStateEvent("popstate"));
     await sleep(900);
-    document.querySelector('.nav-menu-drawer.open .nav-menu-close-btn')?.click();
-    await sleep(300);
     const a = window.wbAudit();
-    const h1 = document.querySelector('main h1, main h2');
-    out[label] = {
-      heading: h1 ? h1.textContent.trim().slice(0, 30) : '',
+    const h1 = document.querySelector("main h1, main h2");
+    out[path] = {
+      heading: h1 ? h1.textContent.trim().slice(0, 30) : "",
       overflowX: a.overflowX.slice(0, 6),
       small: a.smallTargets.slice(0, 8),
+      practiceFits: a.practiceFits,
     };
   }
   return out;

@@ -3,6 +3,8 @@
  * Hem tarayıcıda (applySeo) hem derleme sonrası betikte (scripts/prerenderSeo.mjs)
  * kullanılır; bu yüzden burada tarayıcı API'si kullanılmaz.
  */
+import { entryBySlug, wotdSlug, publishedEntries } from "../utils/wordOfTheDay.js";
+
 export const SITE_URL = "https://wordboost.com.tr";
 export const SITE_NAME = "WordBoost";
 export const OG_IMAGE = `${SITE_URL}/logo.png`;
@@ -121,6 +123,14 @@ export const SEO_ROUTES = {
     priority: "0.9",
   },
   ...WORD_LEVEL_ROUTES,
+  "word-of-the-day": {
+    path: "/gunun-kelimesi",
+    title: "Günün Kelimesi — Her Gün Bir YDT Kelimesi | WordBoost",
+    description:
+      "Her gün özenle seçilmiş bir YDT/YDS kelimesi: Türkçe anlamı, örnek cümleler, sık kalıplar, akılda tutma ipucu ve mini soru.",
+    changefreq: "daily",
+    priority: "0.8",
+  },
   "synonyms-list": {
     path: "/kelimeler/synonyms",
     title: "Eş Anlamlı Kelimeler Listesi — YDT Synonyms | WordBoost",
@@ -253,6 +263,28 @@ const PATH_ALIASES = { "/info": "/bilgi", "/resim": "/draw" };
  * Görünüm + alt seçim → SEO_ROUTES anahtarı.
  * Alt seçim: bilgi sayfasında sekme (about, privacy, terms), kelime listesinde seviye (YDT, A1 … C2).
  */
+const WOTD_BASE = "/gunun-kelimesi";
+
+/** Tek bir Günün Kelimesi sayfasının adresi ve başlıkları; bilinmeyen kelime için null. */
+export function wotdRoute(slug) {
+  const entry = entryBySlug(slug);
+  if (!entry) return null;
+  const s = wotdSlug(entry.term);
+  return {
+    path: `${WOTD_BASE}/${s}`,
+    title: `${entry.term} ne demek? Anlamı, örnek cümleler ve YDT ipuçları | WordBoost`,
+    description: `${entry.term}: ${entry.tr}. Örnek cümleler, sık kalıplar, eş anlamlılar, akılda tutma ipucu ve YDT notu.`,
+    changefreq: "monthly",
+    priority: "0.6",
+    wotdSlug: s,
+  };
+}
+
+/** Site haritası için bugüne kadar yayımlanmış Günün Kelimesi sayfaları. */
+export function wotdSitemapEntries(todayKey) {
+  return publishedEntries(todayKey).map((e) => wotdRoute(e.term));
+}
+
 export function routeKey(view, sub) {
   if (view === "site-info" && sub && sub !== "features" && SITE_INFO_TABS.includes(sub)) return sub;
   if (view === "word-list" && sub && WORD_LEVELS.includes(sub)) return `words-${sub.toLowerCase()}`;
@@ -260,11 +292,16 @@ export function routeKey(view, sub) {
 }
 
 export function seoForView(view, sub) {
+  if (view === "word-of-the-day" && sub) return wotdRoute(sub) || SEO_ROUTES["word-of-the-day"];
   return SEO_ROUTES[routeKey(view, sub)] || DEFAULT_SEO;
 }
 
 /** Görünümün adresi; adresi olmayan görünümler (admin, başka kullanıcının profili) için null. */
 export function pathForView(view, sub) {
+  if (view === "word-of-the-day" && sub) {
+    const r = wotdRoute(sub);
+    if (r) return r.path;
+  }
   const route = SEO_ROUTES[routeKey(view, sub)];
   return route ? route.path : null;
 }
@@ -277,6 +314,11 @@ export function viewForPath(pathname) {
   let p = (pathname || "/").replace(/\/+$/, "") || "/";
   p = p.toLowerCase();
   p = PATH_ALIASES[p] || p;
+  if (p.startsWith(`${WOTD_BASE}/`)) {
+    const r = wotdRoute(p.slice(WOTD_BASE.length + 1));
+    if (r) return { view: "word-of-the-day", siteInfoTab: null, wordLevel: null, wotdSlug: r.wotdSlug, known: true };
+    return { view: "word-of-the-day", siteInfoTab: null, wordLevel: null, known: false };
+  }
   for (const [key, route] of Object.entries(SEO_ROUTES)) {
     if (route.path !== p) continue;
     if (SITE_INFO_TABS.includes(key)) return { view: "site-info", siteInfoTab: key, wordLevel: null, known: true };

@@ -1,0 +1,633 @@
+/* Günün Kelimesi sayfası */
+
+.wotd-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 8px 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: start;
+  color: var(--wb-text);
+}
+
+.wotd-page button {
+  font-family: inherit;
+}
+
+.wotd-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wotd-hero,
+.wotd-section,
+.wotd-side-card,
+.wotd-cta {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md);
+}
+
+.wotd-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 28px 26px;
+}
+
+.wotd-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--wb-primary);
+}
+
+.wotd-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wotd-eyebrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wotd-eyebrow .wb-icon {
+  color: var(--wb-primary);
+}
+
+.wotd-date {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.wotd-term-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.wotd-term {
+  margin: 0;
+  font-size: clamp(2.4rem, 1.6rem + 3vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--wb-text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  overflow-wrap: anywhere;
+}
+
+.wotd-iconbtn {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--wb-border-strong);
+  background: transparent;
+  color: var(--wb-muted);
+  cursor: pointer;
+}
+
+.wotd-iconbtn:hover {
+  color: var(--wb-text);
+  background: var(--wb-surface-2);
+  filter: none;
+}
+
+.wotd-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.wotd-ipa {
+  color: var(--wb-faint);
+  font-size: 0.92rem;
+  margin-right: 4px;
+}
+
+.wotd-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--wb-border-strong);
+  color: var(--wb-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wotd-tag--brand {
+  color: var(--wb-primary);
+  border-color: var(--wb-primary-line);
+  background: var(--wb-primary-soft);
+}
+
+.wotd-tr {
+  margin: 18px 0 0;
+  font-size: clamp(1.15rem, 1rem + 0.5vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wotd-def {
+  margin: 6px 0 0;
+  color: var(--wb-muted);
+  font-size: 0.95rem;
+}
+
+.wotd-def span {
+  color: var(--wb-faint);
+}
+
+.wotd-section {
+  padding: 20px 22px;
+}
+
+.wotd-h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--wb-text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  text-align: left;
+}
+
+.wotd-h2 .wb-icon {
+  color: var(--wb-primary);
+}
+
+.wotd-examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: ex;
+}
+
+.wotd-examples li {
+  position: relative;
+  padding: 12px 14px 12px 44px;
+  border-radius: 10px;
+  background: var(--wb-surface-2);
+  counter-increment: ex;
+}
+
+.wotd-examples li::before {
+  content: counter(ex);
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--wb-primary-soft);
+  color: var(--wb-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.wotd-ex-en {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.wotd-ex-tr {
+  margin: 3px 0 0;
+  color: var(--wb-muted);
+  font-size: 0.88rem;
+}
+
+.wotd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.wotd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wotd-chips span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-border);
+  background: var(--wb-surface-2);
+  color: var(--wb-text);
+  font-size: 0.85rem;
+}
+
+.wotd-syn {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  font-size: 0.92rem;
+}
+
+.wotd-syn dt {
+  color: var(--wb-faint);
+}
+
+.wotd-syn dd {
+  margin: 0;
+}
+
+.wotd-family {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.wotd-family li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--wb-surface-2);
+}
+
+.wotd-family-tr {
+  flex-basis: 100%;
+  color: var(--wb-muted);
+  font-size: 0.85rem;
+}
+
+.wotd-note p {
+  margin: 0;
+  color: var(--wb-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+/* Mini soru */
+.wotd-quiz-q {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.wotd-blank {
+  display: inline-block;
+  min-width: 80px;
+  margin: 0 2px;
+  padding: 0 6px;
+  border-bottom: 2px solid var(--wb-border-strong);
+  color: var(--wb-faint);
+  font-weight: 600;
+  text-align: center;
+}
+
+.wotd-blank.is-good {
+  color: var(--wb-success);
+  border-color: var(--wb-success);
+}
+
+.wotd-blank.is-bad {
+  color: var(--wb-primary);
+  border-color: var(--wb-primary);
+}
+
+.wotd-quiz-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.wotd-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-border-strong);
+  background: transparent;
+  color: var(--wb-text);
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wotd-opt:hover:not(:disabled) {
+  background: var(--wb-surface-2);
+  border-color: var(--wb-muted);
+  filter: none;
+}
+
+.wotd-opt:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.wotd-opt .wb-icon {
+  margin-left: auto;
+}
+
+.wotd-opt-key {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--wb-surface-2);
+  color: var(--wb-faint);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.wotd-opt.is-good {
+  border-color: rgba(62, 207, 142, 0.5);
+  background: rgba(62, 207, 142, 0.1);
+  color: #9ff0cb;
+}
+
+.wotd-opt.is-bad {
+  border-color: rgba(240, 113, 103, 0.5);
+  background: rgba(240, 113, 103, 0.08);
+  color: #ffb3ac;
+}
+
+.wotd-opt.is-dim {
+  opacity: 0.5;
+}
+
+.wotd-quiz-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--wb-surface-2);
+  border-left: 2px solid var(--wb-success);
+  color: var(--wb-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.wotd-quiz-result.is-bad {
+  border-left-color: var(--wb-danger);
+}
+
+.wotd-quiz-result strong {
+  color: var(--wb-text);
+}
+
+.wotd-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--wb-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wotd-link:hover {
+  filter: none;
+  text-decoration: underline;
+}
+
+/* Alt çağrı */
+.wotd-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+}
+
+.wotd-cta strong,
+.wotd-cta span {
+  display: block;
+}
+
+.wotd-cta span {
+  color: var(--wb-muted);
+  font-size: 0.88rem;
+}
+
+.wotd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-primary);
+  background: var(--wb-primary);
+  color: var(--wb-primary-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wotd-btn:hover {
+  background: #ffad40;
+  filter: none;
+}
+
+/* Yan sütun */
+.wotd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  position: sticky;
+  top: calc(var(--wb-header-h) + 16px);
+}
+
+.wotd-side-card {
+  padding: 16px;
+}
+
+.wotd-side-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--wb-text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  text-align: left;
+}
+
+.wotd-side-title span {
+  color: var(--wb-faint);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.wotd-side-empty,
+.wotd-side-how p {
+  margin: 0;
+  color: var(--wb-muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.wotd-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wotd-recent button {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text);
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wotd-recent button:hover {
+  background: var(--wb-surface-2);
+  filter: none;
+}
+
+.wotd-recent button.is-on {
+  background: var(--wb-primary-soft);
+}
+
+.wotd-recent-date {
+  color: var(--wb-faint);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.wotd-archive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.wotd-archive button {
+  min-height: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-border);
+  background: var(--wb-surface-2);
+  color: var(--wb-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wotd-archive button:hover,
+.wotd-archive button.is-on {
+  color: var(--wb-text);
+  border-color: var(--wb-primary-line);
+  filter: none;
+}
+
+@media (max-width: 1023px) {
+  .wotd-page {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+
+  .wotd-side {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .wotd-page {
+    padding: 12px 14px 40px;
+    gap: 16px;
+  }
+
+  .wotd-hero {
+    padding: 22px 18px 20px;
+  }
+
+  .wotd-section {
+    padding: 16px;
+  }
+
+  .wotd-grid,
+  .wotd-quiz-opts {
+    grid-template-columns: 1fr;
+  }
+
+  .wotd-cta {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wotd-btn {
+    justify-content: center;
+  }
+}
+
+@media (min-width: 1600px) {
+  .wotd-page {
+    max-width: 1400px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}

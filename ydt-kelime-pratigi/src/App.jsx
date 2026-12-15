@@ -4,6 +4,7 @@ const AdminPanel = lazy(() => import("./components/AdminPanel"));
 import Navbar from "./components/Navbar";
 import Flashcard from "./components/Flashcard";
 import StatsPanel from "./components/StatsPanel";
+import PracticeHome from "./components/home/PracticeHome";
 import AvatarBuilder from "./components/AvatarBuilder";
 import ConsentBanner from "./components/ConsentBanner";
 import PricingModal from "./components/PricingModal";
@@ -21,6 +22,7 @@ const PrivacyPage = lazy(() => import("./components/PrivacyPage"));
 const SiteInfoPage = lazy(() => import("./components/SiteInfoPage"));
 const DrawRevealGame = lazy(() => import("./components/DrawRevealGame"));
 const SpeakingView = lazy(() => import("./components/SpeakingView"));
+const WordOfTheDayView = lazy(() => import("./components/WordOfTheDayView"));
 import AdSlot from "./components/AdSlot";
 import { sanitizeWordList } from "./utils/wordQuality";
 import { readResponseJson } from "./utils/httpJson";
@@ -1671,8 +1673,15 @@ function App() {
   const [siteInfoTab, setSiteInfoTab] = useState(() =>
     readInitialViewFromUrl() === "site-info" ? readSiteInfoTabFromUrl() : "features"
   );
-  // Adresi belirleyen alt seçim: bilgi sayfasında sekme, kelime listesinde seviye
-  const routeSub = currentView === "site-info" ? siteInfoTab : currentView === "word-list" ? selectedLevel : null;
+  // Günün Kelimesi: /gunun-kelimesi/<kelime> adresinden gelen kelime (yoksa bugünün kelimesi)
+  const [wotdSlug, setWotdSlug] = useState(() => viewForPath(window.location.pathname).wotdSlug || null);
+  useEffect(() => { if (currentView !== "word-of-the-day") setWotdSlug(null); }, [currentView]);
+  // Adresi belirleyen alt seçim: bilgi sayfasında sekme, kelime listesinde seviye, Günün Kelimesi'nde kelime
+  const routeSub =
+    currentView === "site-info" ? siteInfoTab
+      : currentView === "word-list" ? selectedLevel
+        : currentView === "word-of-the-day" ? wotdSlug
+          : null;
   useEffect(() => { applySeo(currentView, routeSub); }, [currentView, routeSub]);
 
   // Görünüm ↔ adres: her bölümün kendi adresi olur; geri/ileri tuşu ve yenileme çalışır.
@@ -2204,10 +2213,11 @@ function App() {
   // URL Popstate
   useEffect(() => {
     const onPop = () => {
-      const { view, siteInfoTab: tab, wordLevel } = viewForPath(window.location.pathname);
+      const { view, siteInfoTab: tab, wordLevel, wotdSlug: slug } = viewForPath(window.location.pathname);
       setCurrentView(view);
       if (tab) setSiteInfoTab(tab);
       if (view === "word-list") setSelectedLevel(wordLevel || "ALL");
+      if (view === "word-of-the-day") setWotdSlug(slug || null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -2225,7 +2235,7 @@ function App() {
       <header className="header">
         <Navbar 
           currentView={currentView} 
-          setCurrentView={setCurrentView}
+          setCurrentView={(v) => { if (v === "word-of-the-day") setWotdSlug(null); setCurrentView(v); }}
           user={user}
           onLogoutClick={() => setShowLogoutConfirm(true)}
           onLoginClick={() => setShowLogin(true)}
@@ -2251,6 +2261,37 @@ function App() {
           slotRight={import.meta.env.VITE_ADSENSE_SLOT_PRACTICE_RIGHT}
           slotBottom={import.meta.env.VITE_ADSENSE_SLOT_PRACTICE_BOTTOM}
         >
+          {!isInRoom ? (
+            <PracticeHome
+              stats={stats}
+              currentWordIndex={currentWordIndex}
+              practiceWords={practiceWords}
+              currentWord={currentWord}
+              handleAnswer={handleAnswer}
+              buttonCooldown={buttonCooldown}
+              prevWord={() => { setCurrentWordIndex(prev => Math.max(0, prev - 1)); setIsFlipped(false); setShowHint(false); setShowExample(false); }}
+              nextWord={nextWord}
+              resetStats={() => setStats({ studied: 0, known: 0, unknown: 0 })}
+              setPracticeLevel={setPracticeLevel}
+              practiceLevel={practiceLevel}
+              isFlipped={isFlipped}
+              flipCard={() => setIsFlipped(v => !v)}
+              showHint={showHint}
+              setShowHint={setShowHint}
+              showExample={showExample}
+              setShowExample={setShowExample}
+              feedback={feedback}
+              feedbackMessage={feedbackMessage}
+              favorites={favorites.words}
+              toggleFavorite={toggleFavorite}
+              speakWord={speakWord}
+              loadingWords={loadingWords}
+              practiceHistory={practiceHistory}
+              user={user}
+              setCurrentView={setCurrentView}
+              wrongWordsCount={wrongWords?.length || 0}
+            />
+          ) : (
           <PracticeView 
             isInRoom={isInRoom}
             stats={stats}
@@ -2284,6 +2325,7 @@ function App() {
             startCustomPractice={startCustomPractice}
             loadingWords={loadingWords}
           />
+          )}
         </PageWithAds>
       )}
 
@@ -2317,6 +2359,15 @@ function App() {
           togglePhrasalFavorite={togglePhrasalFavorite}
           currentTab={currentFavTab}
           setCurrentTab={setCurrentFavTab}
+        />
+      )}
+
+      {currentView === 'word-of-the-day' && (
+        <WordOfTheDayView
+          slug={wotdSlug}
+          onSelectSlug={setWotdSlug}
+          speakWord={speakWord}
+          setCurrentView={setCurrentView}
         />
       )}
 

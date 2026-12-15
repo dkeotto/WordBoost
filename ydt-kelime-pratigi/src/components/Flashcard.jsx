@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import Icon from './Icon';
 
 const Flashcard = memo(({
   word,
@@ -54,7 +55,7 @@ const Flashcard = memo(({
                 title="Telaffuz"
                 aria-label="Telaffuz"
               >
-                🔊
+                <Icon name="volume" size={18} />
               </button>
               <button
                 type="button"
@@ -63,12 +64,12 @@ const Flashcard = memo(({
                 title={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
                 aria-label={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
               >
-                {isFavorite ? "★" : "☆"}
+                <Icon name="star" size={18} fill={isFavorite ? 'currentColor' : 'none'} />
               </button>
             </div>
 
             <h2 className={`flashcard-term ${termSize}`}>{word.term}</h2>
-            <p className="hint-text">↻ Anlamını görmek için dokun</p>
+            <p className="hint-text"><Icon name="flip" size={14} /> Anlamını görmek için dokun</p>
           </div>
 
           <div className="card-back" aria-hidden={!isFlipped}>
@@ -85,14 +86,14 @@ const Flashcard = memo(({
           className={`info-btn ${showHint ? 'active' : ''}`}
           onClick={(e) => { e.stopPropagation(); setShowHint(!showHint); }}
         >
-          💡 İpucu
+          <Icon name="bulb" size={16} /> İpucu
         </button>
         <button
           type="button"
           className={`info-btn ${showExample ? 'active' : ''}`}
           onClick={(e) => { e.stopPropagation(); setShowExample(!showExample); }}
         >
-          📝 Örnek Kullanım
+          <Icon name="quote" size={16} /> Örnek cümle
         </button>
       </div>
 
