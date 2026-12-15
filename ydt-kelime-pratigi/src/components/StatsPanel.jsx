@@ -15,7 +15,10 @@ const StatsPanel = memo(({ stats, resetStats, isInRoom, practiceLevel, setPracti
           <span>Bilmiyorum</span>
           <strong>{stats.unknown}</strong>
         </div>
-        <button className="reset-btn" onClick={resetStats}>Sıfırla</button>
+        <button className="reset-btn" onClick={resetStats} aria-label="İstatistikleri sıfırla" title="Sıfırla">
+          <span className="reset-icon" aria-hidden="true">↺</span>
+          <span className="reset-label">Sıfırla</span>
+        </button>
       </div>
 
       {!isInRoom && (
