@@ -48,4 +48,20 @@ const authLimiter = rateLimit({
   },
 });
 
-module.exports = { aiLimiter, apiLimiter, authLimiter };
+// Herkese açık kullanıcı araması: yazarken arama yapıldığı için dakikalık pencere (IP başına)
+const searchLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { trustProxy: false },
+  handler: (req, res) => {
+    res.status(429).json({
+      error: "rate_limit",
+      message: "Çok fazla arama. Lütfen biraz sonra tekrar deneyin.",
+      retryAfter: 60,
+    });
+  },
+});
+
+module.exports = { aiLimiter, apiLimiter, authLimiter, searchLimiter };

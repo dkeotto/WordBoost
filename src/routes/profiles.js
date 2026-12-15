@@ -5,6 +5,8 @@ const { getAuthTokenFromHeader } = require('../lib/authToken');
 const { isPremiumUser } = require('../lib/premium');
 const { pushAdminError } = require('../state');
 const { JWT_SECRET } = require('../config');
+const { buildUserSearchFilter } = require('../lib/userSearch');
+const { searchLimiter } = require('../middleware/rateLimiters');
 
 const router = express.Router();
 
@@ -202,19 +204,15 @@ router.post('/profile/badge', async (req, res) => {
   }
 });
 
-router.get('/users/search', async (req, res) => {
+router.get('/users/search', searchLimiter, async (req, res) => {
   try {
-    const q = req.query.q;
-    if (!q) return res.json([]);
+    const filter = buildUserSearchFilter(req.query.q);
+    if (!filter) return res.json([]);
 
-    const users = await User.find({
-      $or: [
-        { username: { $regex: q, $options: 'i' } },
-        { nickname: { $regex: q, $options: 'i' } }
-      ]
-    })
+    const users = await User.find(filter)
     .select("username nickname avatar stats streak badges premiumUntil")
-    .limit(10);
+    .limit(10)
+    .maxTimeMS(2000);
 
     res.json(
       users.map((u) => ({

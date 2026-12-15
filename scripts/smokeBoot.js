@@ -122,6 +122,9 @@ function postJson(p, obj) {
       const adminWords = await request('GET', '/api/admin/words');
       const adminLogin = await postJson('/api/admin/login', {});
       const roomsCreate = await postJson('/api/rooms', {});
+      const corsBad = await request('GET', '/api/health', { Origin: 'https://evil.example' });
+      const corsGood = await request('GET', '/api/health', { Origin: 'https://wordboost.com.tr' });
+      const searchArray = await request('GET', '/api/users/search?q[$ne]=x');
 
       for (const [name, r] of [
         ['/api/health', probe],
@@ -154,6 +157,9 @@ function postJson(p, obj) {
         ['GET /api/admin/words', adminWords],
         ['POST /api/admin/login', adminLogin],
         ['POST /api/rooms', roomsCreate],
+        ['CORS evil origin', corsBad],
+        ['CORS site origin', corsGood],
+        ['GET /api/users/search?q[$ne]', searchArray],
       ]) {
         console.log('[smoke]', name, '=>', JSON.stringify(r));
       }
@@ -190,6 +196,9 @@ function postJson(p, obj) {
       if (!adminWords || adminWords.status !== 401) fails.push('admin/words != 401');
       if (!adminLogin || adminLogin.status !== 401) fails.push('admin/login != 401');
       if (!roomsCreate || roomsCreate.status !== 400) fails.push('rooms create != 400');
+      if (!corsBad || corsBad.status !== 403) fails.push('CORS evil origin != 403');
+      if (!corsGood || corsGood.status !== 200) fails.push('CORS site origin != 200');
+      if (!searchArray || searchArray.status !== 200 || searchArray.body !== '[]') fails.push('users/search object q != []');
 
       if (fails.length) {
         console.error('[smoke] FAIL:', fails.join(', '));
