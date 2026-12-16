@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildSynonymQuestionPool } from "../utils/questionGenerators";
+import Icon from "./Icon";
+import { SecHeader, Chips } from "./sections/SecParts";
+import "./sections/sections.css";
 
 const LEVELS = ["ALL", "A1", "A2", "B1", "B2", "C1", "C2"];
 const shuffleArray = (arr) => [...arr].sort(() => Math.random() - 0.5);
@@ -132,37 +135,29 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
   };
 
   return (
-    <div className="synonyms-view">
-      <div className="syn-header">
-        <h2>Eş Anlamlı Kelime Çalışması</h2>
-        <p>
-          Seviye seç, en uygun eş anlamı bul. Havuzda{" "}
-          <strong>{allQuestions === null ? "…" : randomizedPool.length}</strong> soru
-          var.
-        </p>
-      </div>
+    <div className="synonyms-view sec-page sec-page--narrow">
+      <SecHeader
+        eyebrow="Oyun · Eş anlamlılar"
+        icon="link"
+        title="Eş anlamlıyı bul"
+        sub={allQuestions === null ? "Sorular hazırlanıyor…" : `Her kelimenin en yakın eş anlamlısını seç. Seviye seçerek zorluğu ayarla · ${randomizedPool.length} soru`}
+      />
 
-      {allQuestions === null && (
-        <div className="empty-state" role="status">
-          Sorular hazırlanıyor… (büyük havuz bir kez oluşturuluyor, lütfen bekle)
-        </div>
-      )}
-
-      <div className="syn-controls" style={allQuestions === null ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
-        <label>Seviye:</label>
-        <select value={level} onChange={(e) => {
-          setLevel(e.target.value);
-          setQuestionIndex(0);
-          setSelected("");
-          setRecentKeys([]);
-        }}>
-          {LEVELS.map((lv) => (
-            <option key={lv} value={lv}>{lv}</option>
-          ))}
-        </select>
-        <div className="syn-score">
-          <span>✅ Doğru: {score.correct}</span>
-          <span>❌ Yanlış: {score.wrong}</span>
+      <div className="syn-controls" aria-busy={allQuestions === null}>
+        <Chips
+          options={LEVELS.map((lv) => ({ value: lv, label: lv === "ALL" ? "Tümü" : lv, disabled: allQuestions === null }))}
+          value={level}
+          onChange={(lv) => {
+            setLevel(lv);
+            setQuestionIndex(0);
+            setSelected("");
+            setRecentKeys([]);
+          }}
+          label="Seviye"
+        />
+        <div className="syn-score" aria-label="Skor">
+          <span className="is-good"><Icon name="check" size={15} /> {score.correct}</span>
+          <span className="is-bad"><Icon name="x" size={15} /> {score.wrong}</span>
         </div>
       </div>
       <div className="syn-progress">
@@ -179,7 +174,7 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
             <span className="syn-level-badge">{question.level}</span>
             <span className="syn-qno">Soru {questionNo}/{total}</span>
           </div>
-          <h3>{question.question}</h3>
+          <h3 lang="en">{question.question}</h3>
           <p>Bu kelimenin en yakın eş anlamlısını seç:</p>
           {question.meaning && <p className="syn-sub">Anlam: {question.meaning}</p>}
           {question.example && <p className="syn-sub">Örnek: {question.example}</p>}
@@ -197,12 +192,12 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
           </div>
           {selected && (
             <div className="syn-result">
-              {selected === correct ? "Harika! Doğru cevap." : `Doğru cevap: ${correct}`}
+              {selected === correct ? "Doğru." : `Doğru cevap: ${correct}`}
             </div>
           )}
           <div className="syn-nav-buttons">
-            <button className="syn-prev-btn" onClick={prev} disabled={questionIndex === 0}>Önceki Soru</button>
-            <button className="syn-next-btn" onClick={next}>Sonraki Soru</button>
+            <button className="syn-prev-btn" onClick={prev} disabled={questionIndex === 0}><Icon name="chevronLeft" size={16} /> Önceki</button>
+            <button className="syn-next-btn" onClick={next}>Sonraki <Icon name="chevronRight" size={16} /></button>
           </div>
         </div>
       )}

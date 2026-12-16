@@ -24,19 +24,28 @@ const SpeakingView = lazy(() => import("./components/SpeakingView"));
 const WordOfTheDayView = lazy(() => import("./components/WordOfTheDayView"));
 const ProfileView = lazy(() => import("./components/profile/ProfileView"));
 const PublicProfileView = lazy(() => import("./components/profile/PublicProfileView"));
+const TestView = lazy(() => import("./components/sections/TestView"));
+const MatchingGame = lazy(() => import("./components/sections/MatchingGame"));
+const LeaderboardView = lazy(() => import("./components/sections/LeaderboardView"));
+const wordLists = () => import("./components/sections/WordLists");
+const WordListView = lazy(() => wordLists().then((m) => ({ default: m.WordListView })));
+const SynonymListView = lazy(() => wordLists().then((m) => ({ default: m.SynonymListView })));
+const PhrasalListView = lazy(() => wordLists().then((m) => ({ default: m.PhrasalListView })));
+const FavoritesView = lazy(() => wordLists().then((m) => ({ default: m.FavoritesView })));
+const WrongWordsView = lazy(() => wordLists().then((m) => ({ default: m.WrongWordsView })));
 import AdSlot from "./components/AdSlot";
 import { sanitizeWordList } from "./utils/wordQuality";
 import { readResponseJson } from "./utils/httpJson";
 import { apiUrl } from "./utils/apiUrl";
 import { isUserPremium } from "./utils/premiumDisplay";
-import { buildSynonymQuestionPool, buildPhrasalQuestionPool } from "./utils/questionGenerators";
 import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
-import { playSound, generateOptions } from "./utils/gameUtils";
+import { playSound } from "./utils/gameUtils";
 import { applySeo } from "./seo/applySeo";
 import { speak } from "./utils/speech";
 import { feedbackFor, countToday } from "./utils/answerFeedback";
 import { readDailyGoal } from "./components/home/homeData";
+import { toggleFavoriteIn } from "./utils/favorites";
 import { pathForView, viewForPath, SITE_INFO_TABS } from "./seo/routes";
 import "./App.css";
 import "./styles/theme.css";
@@ -247,852 +256,6 @@ const PracticeView = ({
     </div>
 );
 
-const WordListView = ({
-  words,
-  searchTerm,
-  setSearchTerm,
-  filteredWords,
-  selectedLevel,
-  setSelectedLevel,
-  favorites,
-  toggleFavorite,
-  speakWord
-}) => {
-  return (
-    <div className="word-list">
-      <h2>
-        {selectedLevel === "ALL"
-          ? `Tüm Kelimeler (${words.length})`
-          : selectedLevel === "YDT"
-            ? `YDT Kelimeleri (${filteredWords.length})`
-            : `${selectedLevel} Seviyesi Kelimeler (${filteredWords.length})`}
-      </h2>
-
-      <div className="search-box">
-        <input
-          type="text"
-          placeholder="Kelime veya anlam ara..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <select
-          value={selectedLevel}
-          onChange={(e)=>setSelectedLevel(e.target.value)}
-        >
-          <option value="ALL">Tüm seviyeler</option>
-          <option value="YDT">YDT kelimeleri</option>
-          <option value="A1">A1</option>
-          <option value="A2">A2</option>
-          <option value="B1">B1</option>
-          <option value="B2">B2</option>
-          <option value="C1">C1</option>
-          <option value="C2">C2</option>
-        </select>
-      </div>
-
-      <div className="word-grid">
-        {filteredWords.map((word) => (
-          <div key={word.term} className="word-card">
-            <button
-              className="fav-btn"
-              onClick={() => toggleFavorite(word)}
-            >
-              {(favorites || []).find(w => w.term === word.term) ? "⭐" : "☆"}
-            </button>
-
-            <button
-              className="list-speak-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                speakWord(word);
-              }}
-              title="Telaffuz"
-            >
-              🔊
-            </button>
-
-            <h4>
-             {word.term}
-             <span className="level">{word.level}</span>
-            </h4>
-            <p className="meaning">{word.meaning}</p>
-            <p className="hint">{word.hint}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const SynonymListView = ({ words, level, setLevel, searchTerm, setSearchTerm, favorites, toggleFavorite, speakWord }) => {
-  const [items, setItems] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    const t0 = setTimeout(() => {
-      if (!cancelled) setItems(null);
-    }, 0);
-    const t = setTimeout(() => {
-      try {
-        const pool = buildSynonymQuestionPool(words);
-        if (!cancelled) setItems(pool);
-      } catch {
-        if (!cancelled) setItems([]);
-      }
-    }, 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(t0);
-      clearTimeout(t);
-    };
-  }, [words]);
-  const filtered = useMemo(() => {
-    if (!items || items.length === 0) return [];
-    return items.filter((q) => {
-      const byLevel = level === "ALL" || q.level === level;
-      const qText = `${q.question} ${q.correct} ${q.meaning || ""}`.toLowerCase();
-      const bySearch = !searchTerm || qText.includes(searchTerm.toLowerCase());
-      return byLevel && bySearch;
-    });
-  }, [items, level, searchTerm]);
-  return (
-    <div className="word-list">
-      <h2>Synonyms Listesi ({items === null ? "…" : filtered.length})</h2>
-      <div className="search-box">
-        <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Synonym ara..." />
-        <select value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="ALL">ALL</option><option value="A1">A1</option><option value="A2">A2</option>
-          <option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option>
-        </select>
-      </div>
-      {items === null && (
-        <div className="empty-state" role="status">Liste yükleniyor…</div>
-      )}
-      <div className="word-grid">
-        {filtered.map((q) => {
-          const key = `${q.question}__${q.correct}__${q.level}`;
-          const fav = favorites.includes(key);
-          return (
-            <div key={key} className="word-card">
-              <div className="list-card-top">
-                <span className="list-card-type">Synonym</span>
-                <button
-                  className="list-speak-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakWord({ term: q.question });
-                  }}
-                  title="Telaffuz"
-                >
-                  🔊
-                </button>
-              </div>
-              <button className="fav-btn" onClick={() => toggleFavorite(key)}>{fav ? "⭐" : "☆"}</button>
-              <h4>{q.question} <span className="level">{q.level}</span></h4>
-              <p className="meaning">Doğru: {q.correct}</p>
-              {q.meaning && <p className="hint">Anlam: {q.meaning}</p>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-const PhrasalListView = ({ words, level, setLevel, searchTerm, setSearchTerm, favorites, toggleFavorite, speakWord }) => {
-  const [items, setItems] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    const t0 = setTimeout(() => {
-      if (!cancelled) setItems(null);
-    }, 0);
-    const t = setTimeout(() => {
-      try {
-        const pool = buildPhrasalQuestionPool(words);
-        if (!cancelled) setItems(pool);
-      } catch {
-        if (!cancelled) setItems([]);
-      }
-    }, 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(t0);
-      clearTimeout(t);
-    };
-  }, [words]);
-  const filtered = useMemo(() => {
-    if (!items || items.length === 0) return [];
-    return items.filter((q) => {
-      const byLevel = level === "ALL" || q.level === level;
-      const qText = `${q.base} ${q.correct} ${q.meaning || ""}`.toLowerCase();
-      const bySearch = !searchTerm || qText.includes(searchTerm.toLowerCase());
-      return byLevel && bySearch;
-    });
-  }, [items, level, searchTerm]);
-  return (
-    <div className="word-list">
-      <h2>Phrasal Verbs Listesi ({items === null ? "…" : filtered.length})</h2>
-      <div className="search-box">
-        <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Phrasal ara..." />
-        <select value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="ALL">ALL</option><option value="A1">A1</option><option value="A2">A2</option>
-          <option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option>
-        </select>
-      </div>
-      {items === null && (
-        <div className="empty-state" role="status">Liste yükleniyor…</div>
-      )}
-      <div className="word-grid">
-        {filtered.map((q) => {
-          const key = `${q.base}__${q.correct}__${q.level}`;
-          const fav = favorites.includes(key);
-          return (
-            <div key={key} className="word-card">
-              <div className="list-card-top">
-                <span className="list-card-type">Phrasal</span>
-                <button
-                  className="list-speak-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakWord({ term: q.correct });
-                  }}
-                  title="Telaffuz"
-                >
-                  🔊
-                </button>
-              </div>
-              <button className="fav-btn" onClick={() => toggleFavorite(key)}>{fav ? "⭐" : "☆"}</button>
-              <h4>{q.base} <span className="level">{q.level}</span></h4>
-              <p className="meaning">Doğru: {q.correct}</p>
-              {q.meaning && <p className="hint">Not: {q.meaning}</p>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-const FavoritesView = ({ wordFavorites, synonymFavorites, phrasalFavorites, toggleWordFavorite, toggleSynFavorite, togglePhrasalFavorite }) => {
-  const [tab, setTab] = useState("words");
-  const total = wordFavorites.length + synonymFavorites.length + phrasalFavorites.length;
-  return (
-    <div className="word-list">
-      <h2>⭐ Favoriler ({total})</h2>
-      <div className="syn-controls">
-        <button className={`syn-prev-btn ${tab==="words"?"active":""}`} onClick={() => setTab("words")}>Kelimeler</button>
-        <button className={`syn-prev-btn ${tab==="synonyms"?"active":""}`} onClick={() => setTab("synonyms")}>Synonyms</button>
-        <button className={`syn-prev-btn ${tab==="phrasal"?"active":""}`} onClick={() => setTab("phrasal")}>Phrasal</button>
-      </div>
-      {tab === "words" && (
-        <div className="word-grid">
-          {wordFavorites.map((word, idx) => (
-            <div key={`${word.term}-${idx}`} className="word-card">
-              <button className="fav-btn" onClick={() => toggleWordFavorite(word)}>⭐</button>
-              <h4>{word.term}</h4><p className="meaning">{word.meaning}</p><p className="hint">{word.hint}</p>
-            </div>
-          ))}
-        </div>
-      )}
-      {tab === "synonyms" && (
-        <div className="word-grid">
-          {synonymFavorites.map((key) => (
-            <div key={key} className="word-card">
-              <button className="fav-btn" onClick={() => toggleSynFavorite(key)}>⭐</button>
-              <h4>{key.split("__")[0]}</h4><p className="meaning">Synonym: {key.split("__")[1]}</p>
-            </div>
-          ))}
-        </div>
-      )}
-      {tab === "phrasal" && (
-        <div className="word-grid">
-          {phrasalFavorites.map((key) => (
-            <div key={key} className="word-card">
-              <button className="fav-btn" onClick={() => togglePhrasalFavorite(key)}>⭐</button>
-              <h4>{key.split("__")[0]}</h4><p className="meaning">Phrasal: {key.split("__")[1]}</p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const WrongWordsView = ({ wrongWords }) => (
-    <div className="wrong-words">
-      <h2>Yanlış Bilinen Kelimeler ({wrongWords.length})</h2>
-      {wrongWords.length === 0 ? (
-        <p className="empty">Henüz yanlış bilinen kelime yok! Harika gidiyorsun! 🎉</p>
-      ) : (
-        <div className="word-grid">
-          {wrongWords.map((word, idx) => (
-            <div key={idx} className="word-card wrong">
-              <h4>{word.term}</h4>
-              <p className="meaning">{word.meaning}</p>
-              <p className="hint">{word.hint}</p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-);
-
-const LeaderboardView = ({ user, onOpenProfile }) => {
-    const [leaders, setLeaders] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState("");
-    const [searchResults, setSearchResults] = useState([]);
-
-    useEffect(() => {
-      fetch(apiUrl("/api/leaderboard"))
-        .then(async (res) => {
-          const data = await readResponseJson(res);
-          if (!res.ok) throw new Error("leaderboard");
-          return Array.isArray(data) ? data : [];
-        })
-        .then((data) => {
-          setLeaders(data);
-          setLoading(false);
-        })
-        .catch(() => {
-          setLeaders([]);
-          setLoading(false);
-        });
-    }, []);
-
-    const handleSearch = (e) => {
-      const q = e.target.value;
-      setSearchQuery(q);
-      
-      if (q.length > 2) {
-        fetch(`${apiUrl("/api/users/search")}?q=${encodeURIComponent(q)}`)
-          .then(async (res) => readResponseJson(res))
-          .then((data) => setSearchResults(Array.isArray(data) ? data : []))
-          .catch(() => setSearchResults([]));
-      } else {
-        setSearchResults([]);
-      }
-    };
-
-    // Satırlar gerçek bağlantı: Ctrl/orta tıkla yeni sekmede açılır, normal tıkta sayfa yenilenmez
-    const profileLinkProps = (targetUsername) => ({
-      href: pathForView("public-profile", targetUsername),
-      onClick: (e) => {
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        onOpenProfile(targetUsername);
-      },
-    });
-
-    if (loading) return <div className="loading-screen">Yükleniyor...</div>;
-
-    return (
-      <div className="leaderboard-view">
-        <h2>🏆 Liderlik Tablosu & Ara</h2>
-        
-        <div className="user-search-container">
-          <input 
-            type="text" 
-            placeholder="🔍 Kullanıcı Ara..." 
-            value={searchQuery}
-            onChange={handleSearch}
-            className="user-search-input"
-          />
-          
-          {searchResults.length > 0 && (
-            <div className="search-results-dropdown">
-              {searchResults.map(u => (
-                <a key={u._id} className="search-result-item" {...profileLinkProps(u.username)}>
-                  <img src={u.avatar} alt="av" className="mini-avatar" />
-                  <span className="search-result-name">{u.nickname || u.username}</span>
-                  {u.isPremium ? (
-                    <span className="search-result-premium" title="Premium üye">
-                      PRO
-                    </span>
-                  ) : null}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="leaderboard-list">
-          <div className="lb-header">
-            <span>#</span>
-            <span>Kullanıcı</span>
-            <span>Seri</span>
-            <span>Puan</span>
-          </div>
-          
-          {leaders.length === 0 && !loading && (
-            <div style={{padding: '20px', textAlign: 'center', color: '#888'}}>
-              Henüz kimse listeye girmemiş. İlk sen ol! 🚀
-            </div>
-          )}
-
-          {leaders.filter(u => u && u.username && u.username.trim().length > 0 && u.stats && typeof u.streak === 'number').map((u, idx) => (
-            <a
-              key={u._id || idx}
-              className={`lb-item ${user && user.username === u.username ? 'me' : ''}`}
-              {...profileLinkProps(u.username)}
-              aria-label={`${idx + 1}. ${u.nickname || u.username} (@${u.username}) profilini aç`}
-            >
-              <span className="rank">{idx + 1}</span>
-              <div className="user-col">
-                <span className="avatar">
-                  {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('data:')) ? (
-                    <img src={u.avatar} alt="av" className="lb-avatar-img" />
-                  ) : (
-                    <div className="lb-avatar-img" style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#333', color: '#fff'}}>
-                       {u.avatar || "👤"}
-                    </div>
-                  )}
-                </span>
-                <span className="nick" title={u.nickname || u.username}>
-                  {(u.nickname && u.nickname.trim().length > 0) ? u.nickname : u.username}
-                </span>
-                {u.isPremium ? (
-                  <span className="lb-premium-tag" title="Premium üye">
-                    PRO
-                  </span>
-                ) : null}
-              </div>
-              <span className="streak" style={{display: 'inline-block'}}>🔥 {u.streak || 0}</span>
-              <span className="score" style={{display: 'inline-block'}}>⭐ {u.stats?.known || 0}</span>
-            </a>
-          ))}
-        </div>
-      </div>
-    );
-};
-
-const MatchingGameView = ({ words, setCurrentView }) => {
-    const [matchingGame, setMatchingGame] = useState(false);
-    const [matchingCards, setMatchingCards] = useState([]);
-    const [selectedCards, setSelectedCards] = useState([]);
-    const [matchedPairs, setMatchedPairs] = useState([]);
-    const [moves, setMoves] = useState(0);
-    const [gameTime, setGameTime] = useState(0);
-    const gameTimerRef = useRef(null);
-    const [gameFinished, setGameFinished] = useState(false);
-
-    useEffect(() => {
-        if (matchingGame && !gameFinished && matchedPairs.length < 8) {
-          const timer = setInterval(() => {
-            setGameTime(prev => prev + 1);
-          }, 1000);
-          gameTimerRef.current = timer;
-          return () => clearInterval(timer);
-        }
-    }, [matchingGame, gameFinished, matchedPairs.length]);
-
-    const formatTime = (seconds) => {
-        const mins = Math.floor(seconds / 60);
-        const secs = seconds % 60;
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
-    };
-
-    const calculateScore = () => {
-        const baseScore = 1000;
-        const timeBonus = Math.max(0, 300 - gameTime) * 2;
-        const moveBonus = Math.max(0, 100 - moves * 5);
-        return baseScore + timeBonus + moveBonus;
-    };
-
-    const startMatchingGame = () => {
-        const selectedWords = [...words].sort(() => Math.random() - 0.5).slice(0, 8);
-        const cards = [];
-        
-        selectedWords.forEach((word, index) => {
-          cards.push({
-            id: `term-${index}`,
-            content: word.term,
-            type: 'term',
-            pairId: index,
-            word: word
-          });
-          cards.push({
-            id: `meaning-${index}`,
-            content: word.meaning,
-            type: 'meaning',
-            pairId: index,
-            word: word
-          });
-        });
-        
-        setMatchingCards(cards.sort(() => Math.random() - 0.5));
-        setSelectedCards([]);
-        setMatchedPairs([]);
-        setMoves(0);
-        setGameTime(0);
-        setGameFinished(false);
-        setMatchingGame(true);
-    };
-
-    const handleCardClick = (card) => {
-        if ((selectedCards || []).length === 2 || (selectedCards || []).find(c => c.id === card.id) || (matchedPairs || []).includes(card.pairId)) {
-          return;
-        }
-    
-        const newSelected = [...selectedCards, card];
-        setSelectedCards(newSelected);
-    
-        if (newSelected.length === 2) {
-          setMoves(prev => prev + 1);
-          
-          if (newSelected[0].pairId === newSelected[1].pairId) {
-            playSound('correct');
-            setMatchedPairs(prev => [...prev, card.pairId]);
-            setSelectedCards([]);
-            
-            if (matchedPairs.length + 1 === 8) {
-              setGameFinished(true);
-              if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-            }
-          } else {
-            playSound('wrong');
-            setTimeout(() => {
-              setSelectedCards([]);
-            }, 1000);
-          }
-        }
-    };
-
-    return (
-    <div className="matching-game">
-      {!matchingGame ? (
-        <div className="game-start-screen">
-          <h2>🎮 Eşleştirme Oyunu</h2>
-          <p>8 çift kelimeyi en kısa sürede eşleştir!</p>
-          
-          <div className="game-rules">
-            <div className="rule-item">
-              <span className="icon">⏱️</span>
-              <span>Zamana Karşı Yarış</span>
-            </div>
-            <div className="rule-item">
-              <span className="icon">🧠</span>
-              <span>Hafızanı Test Et</span>
-            </div>
-            <div className="rule-item">
-              <span className="icon">🏆</span>
-              <span>En Yüksek Skoru Yap</span>
-            </div>
-          </div>
-
-          <button className="start-game-btn" onClick={startMatchingGame}>
-            OYUNU BAŞLAT
-          </button>
-        </div>
-      ) : (
-        <>
-          <h2>🎮 Eşleştirme Oyunu</h2>
-          
-          {!gameFinished ? (
-            <>
-              <div className="game-stats">
-                <div className="game-stat">
-                  <span>⏱️ Süre</span>
-                  <strong>{formatTime(gameTime)}</strong>
-                </div>
-                <div className="game-stat">
-                  <span>🎯 Hamle</span>
-                  <strong>{moves}</strong>
-                </div>
-                <div className="game-stat">
-                  <span>✓ Eşleşme</span>
-                  <strong>{matchedPairs.length}/8</strong>
-                </div>
-              </div>
-
-              <div className="matching-grid">
-                {matchingCards.map((card) => {
-                  const isSelected = (selectedCards || []).find(c => c.id === card.id);
-                  const isMatched = matchedPairs.includes(card.pairId);
-                  
-                  return (
-                    <button
-                      key={card.id}
-                      className={`matching-card ${isSelected ? 'selected' : ''} ${isMatched ? 'matched' : ''} ${card.type}`}
-                      onClick={() => handleCardClick(card)}
-                      disabled={isMatched || selectedCards.length === 2}
-                    >
-                      <span className="card-content">{card.content}</span>
-                      {isMatched && <span className="check-mark">✓</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <div className="game-results">
-              <h3>🎉 Tebrikler!</h3>
-              <div className="final-stats">
-                <div className="final-stat">
-                  <span>⏱️ Süre</span>
-                  <strong>{formatTime(gameTime)}</strong>
-                </div>
-                <div className="final-stat">
-                  <span>🎯 Hamle</span>
-                  <strong>{moves}</strong>
-                </div>
-                <div className="final-stat">
-                  <span>🏆 Skor</span>
-                  <strong className="score-highlight">{calculateScore()}</strong>
-                </div>
-              </div>
-              <div className="game-buttons">
-                <button onClick={startMatchingGame}>🔄 Yeniden Oyna</button>
-                <button className="btn-secondary" onClick={() => { setMatchingGame(false); setCurrentView('practice'); }}>Çalışmaya Dön</button>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-    );
-};
-
-const TestManager = ({ words, setCurrentView, setWrongWords }) => {
-    const [testMode, setTestMode] = useState('setup'); // setup, test, results
-    const [testWords, setTestWords] = useState([]);
-    const [testIndex, setTestIndex] = useState(0);
-    const [testResults, setTestResults] = useState([]);
-    const [testOptions, setTestOptions] = useState([]);
-    const [selectedOption, setSelectedOption] = useState(null);
-    const [showResult, setShowResult] = useState(false);
-    const [testType, setTestType] = useState('EN-TR');
-    const [error, setError] = useState('');
-
-    const startTest = (countValue, wordSource = words) => {
-        if (countValue < 5 || countValue > wordSource.length) {
-          setError(`Kelime sayısı 5-${wordSource.length} arasında olmalı`);
-          return;
-        }
-        
-        const shuffled = [...wordSource].sort(() => Math.random() - 0.5);
-        const selected = shuffled.slice(0, countValue);
-        
-        setTestWords(selected);
-        setTestIndex(0);
-        setTestResults([]);
-        setTestMode('test');
-        setShowResult(false);
-        setSelectedOption(null);
-        
-        const options = generateOptions(selected[0], words);
-        setTestOptions(options);
-    };
-
-    const startRetest = () => {
-        const wrongAnswers = testResults.filter(r => !r.correct).map(r => r.word);
-        startTest(wrongAnswers.length, wrongAnswers);
-    };
-
-    const handleTestAnswer = (option) => {
-        if (showResult) return;
-        
-        setSelectedOption(option);
-        setShowResult(true);
-        
-        const currentWord = testWords[testIndex];
-        const isCorrect = option.term === currentWord.term;
-        
-        if (isCorrect) {
-          playSound('correct');
-        } else {
-          playSound('wrong');
-          setWrongWords(prev => {
-            if (!(prev || []).find(w => w.term === currentWord.term)) {
-              return [...prev, currentWord];
-            }
-            return prev;
-          });
-        }
-        
-        setTestResults(prev => [...prev, {
-          word: currentWord,
-          selected: option,
-          correct: isCorrect
-        }]);
-        
-        setTimeout(() => {
-          if (testIndex < testWords.length - 1) {
-            setTestIndex(prev => prev + 1);
-            setShowResult(false);
-            setSelectedOption(null);
-            const nextOptions = generateOptions(testWords[testIndex + 1], words);
-            setTestOptions(nextOptions);
-          } else {
-            setTestMode('results');
-          }
-        }, 1500);
-    };
-
-    if (testMode === 'setup') {
-        return (
-            <div className="test-setup">
-              <h2>🎯 Test Modu</h2>
-              <p className="description">Kendini test etmeye hazır mısın?</p>
-              
-              {error && <div className="error">{error}</div>}
-              
-              <div className="test-config-container">
-                <div className="config-item">
-                  <label>Soru Sayısı</label>
-                  <div className="test-input">
-                    <input 
-                      id="test-count-input"
-                      type="number"
-                      defaultValue={10}
-                      min={5}
-                      max={words.length}
-                    />
-                    <span>/ {words.length}</span>
-                  </div>
-                </div>
-        
-                <div className="config-item">
-                  <label>Test Türü</label>
-                  <div className="test-type-selector">
-                    <button 
-                      className={`type-btn ${testType === 'EN-TR' ? 'active' : ''}`}
-                      onClick={() => setTestType('EN-TR')}
-                    >
-                      🇬🇧 ➔ 🇹🇷
-                      <span>İngilizce - Türkçe</span>
-                    </button>
-                    <button 
-                      className={`type-btn ${testType === 'TR-EN' ? 'active' : ''}`}
-                      onClick={() => setTestType('TR-EN')}
-                    >
-                      🇹🇷 ➔ 🇬🇧
-                      <span>Türkçe - İngilizce</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-        
-              <button className="start-test-btn" onClick={() => {
-                  const input = document.getElementById('test-count-input');
-                  startTest(input ? parseInt(input.value) : 10);
-              }}>
-                TESTİ BAŞLAT
-              </button>
-              
-              <div className="test-info">
-                <div className="info-item">
-                  <span className="icon">📝</span>
-                  <span>4 şıklı sorular</span>
-                </div>
-                <div className="info-item">
-                  <span className="icon">⏱️</span>
-                  <span>Süre sınırı yok</span>
-                </div>
-                <div className="info-item">
-                  <span className="icon">📊</span>
-                  <span>Detaylı analiz</span>
-                </div>
-              </div>
-            </div>
-        );
-    }
-
-    if (testMode === 'test') {
-        const currentWord = testWords[testIndex];
-        const progress = ((testIndex + 1) / testWords.length) * 100;
-        const questionText = testType === 'EN-TR' ? currentWord.term : currentWord.meaning;
-
-        return (
-            <div className="test-mode">
-              <div className="test-progress-bar">
-                <div className="progress-fill" style={{width: `${progress}%`}}></div>
-              </div>
-              <div className="test-header">
-                <span>Soru {testIndex + 1} / {testWords.length}</span>
-                <span>Doğru: {testResults.filter(r => r.correct).length}</span>
-              </div>
-              
-              <div className="test-question">
-                <span className="lang-badge">{testType === 'EN-TR' ? '🇬🇧 İNGİLİZCE' : '🇹🇷 TÜRKÇE'}</span>
-                <h3>"{questionText}"</h3>
-                <p>kelimesinin anlamı nedir?</p>
-              </div>
-              
-              <div className="test-options">
-                {testOptions.map((option, idx) => {
-                  const optionText = testType === 'EN-TR' ? option.meaning : option.term;
-                  
-                  return (
-                    <button
-                      key={idx}
-                      className={`option-btn ${showResult ? 
-                        (option.term === currentWord.term ? 'correct' : 
-                         selectedOption?.term === option.term ? 'wrong' : '') : ''}`}
-                      onClick={() => handleTestAnswer(option)}
-                      disabled={showResult}
-                    >
-                      {optionText}
-                    </button>
-                  );
-                })}
-              </div>
-              
-              {showResult && (
-                <div className={`test-feedback ${testResults[testResults.length - 1]?.correct ? 'correct' : 'wrong'}`}>
-                  {testResults[testResults.length - 1]?.correct ? '✓ Doğru!' : '✗ Yanlış!'}
-                </div>
-              )}
-            </div>
-        );
-    }
-
-    if (testMode === 'results') {
-        const correctCount = testResults.filter(r => r.correct).length;
-        const percentage = Math.round((correctCount / testWords.length) * 100);
-        const wrongCount = testResults.filter(r => !r.correct).length;
-
-        return (
-            <div className="test-results">
-              <h2>🎉 Test Sonuçları</h2>
-              
-              <div className="score-circle">
-                <div className="score">{percentage}%</div>
-                <div style={{fontSize: '1rem', opacity: 0.8}}>{correctCount}/{testWords.length}</div>
-              </div>
-              
-              <div className="result-message">
-                {percentage >= 90 ? '🏆 Mükemmel!' : 
-                 percentage >= 70 ? '🌟 Çok İyi!' : 
-                 percentage >= 50 ? '👍 İyi gidiyorsun!' : 
-                 '💪 Daha çok çalışmalısın!'}
-              </div>
-              
-              {wrongCount > 0 && (
-                <div className="wrong-answers">
-                  <h3>📚 Yanlışlar</h3>
-                  {testResults.filter(r => !r.correct).map((result, idx) => (
-                    <div key={idx} className="wrong-item">
-                      <strong>{result.word.term}</strong> - Doğru: {result.word.meaning}
-                      <br/>
-                      <small>Senin cevabın: {result.selected.meaning}</small>
-                    </div>
-                  ))}
-                  <button onClick={startRetest} style={{marginTop: '15px', width: '100%'}}>
-                    🔄 Yanlışları Tekrar Test Et
-                  </button>
-                </div>
-              )}
-              
-              <div style={{marginTop: '30px', display: 'flex', gap: '15px', justifyContent: 'center'}}>
-                <button onClick={() => setTestMode('setup')}>Yeni Test</button>
-                <button className="btn-secondary" onClick={() => setCurrentView('practice')}>Çalışmaya Dön</button>
-              </div>
-            </div>
-        );
-    }
-    return null;
-};
-
 const RoomMenuView = ({ username, createRoom, joinRoom, loading, error }) => (
     <div className="room-menu">
       <h2>Çok Oyunculu Oda Sistemi</h2>
@@ -1159,6 +322,7 @@ function App() {
   const [selectedLevel, setSelectedLevel] = useState(() => viewForPath(window.location.pathname).wordLevel || "ALL");
   const [practiceLevel, setPracticeLevel] = useState("ALL");
   const [currentFavTab, setCurrentFavTab] = useState('words');
+  const [testSource, setTestSource] = useState('all');
   const [customDeckWords, setCustomDeckWords] = useState(null);
   const [isAutoAdvance, setIsAutoAdvance] = useState(false);
   const [words, setWords] = useState([]);
@@ -1468,15 +632,9 @@ function App() {
     setCurrentView("practice");
   };
 
-  const toggleFavorite = (type, item) => {
-    if (!item?.term) return;
-    setFavorites(prev => {
-      const list = prev[type] || [];
-      const exists = list.some(i => i.term === item.term);
-      const next = exists ? list.filter(i => i.term !== item.term) : [...list, item];
-      return { ...prev, [type]: next };
-    });
-  };
+  // Kelimeler nesne, eş anlamlı/phrasal favorileri metin anahtar olarak saklanır
+  const toggleFavoriteOf = (type, item) => setFavorites(prev => toggleFavoriteIn(prev, type, item));
+  const toggleFavorite = (word) => toggleFavoriteOf('words', word);
 
   const onLogout = () => {
     localStorage.removeItem('wb_user');
@@ -1533,8 +691,8 @@ function App() {
     }));
   };
 
-  const toggleSynFavorite = (item) => toggleFavorite('synonyms', item);
-  const togglePhrasalFavorite = (item) => toggleFavorite('phrasal', item);
+  const toggleSynFavorite = (item) => toggleFavoriteOf('synonyms', item);
+  const togglePhrasalFavorite = (item) => toggleFavoriteOf('phrasal', item);
 
   // ── EFFECTS ──────────────────────────────────────────────────────────────────
 
@@ -1862,7 +1020,15 @@ function App() {
 
       {currentView === 'test' && (
         <PageWithAds isPremium={isUserPremium(user)}>
-          <TestManager words={words} setCurrentView={setCurrentView} setWrongWords={setWrongWords} />
+          <TestView
+            words={words}
+            wrongWords={wrongWords}
+            setWrongWords={setWrongWords}
+            setCurrentView={setCurrentView}
+            speakWord={speakWord}
+            initialSource={testSource}
+            onSourceUsed={() => setTestSource('all')}
+          />
         </PageWithAds>
       )}
 
@@ -1891,6 +1057,9 @@ function App() {
           togglePhrasalFavorite={togglePhrasalFavorite}
           currentTab={currentFavTab}
           setCurrentTab={setCurrentFavTab}
+          speakWord={speakWord}
+          onViewChange={setCurrentView}
+          onStartCustom={startCustomPractice}
         />
       )}
 
@@ -1943,7 +1112,16 @@ function App() {
         />
       )}
 
-      {currentView === 'wrong-words' && <WrongWordsView wrongWords={wrongWords} />}
+      {currentView === 'wrong-words' && (
+        <WrongWordsView
+          wrongWords={wrongWords}
+          setWrongWords={setWrongWords}
+          speakWord={speakWord}
+          onStartCustom={startCustomPractice}
+          onStartTest={() => { setTestSource('wrong'); setCurrentView('test'); }}
+          onViewChange={setCurrentView}
+        />
+      )}
 
       {currentView === 'ai-writing' && (
         <AiWritingView 
@@ -1990,7 +1168,7 @@ function App() {
         />
       )}
       {currentView === 'leaderboard' && <LeaderboardView user={user} onOpenProfile={openProfile} />}
-      {currentView === 'matching-game' && <MatchingGameView words={words} setCurrentView={setCurrentView} />}
+      {currentView === 'matching-game' && <MatchingGame words={words} setCurrentView={setCurrentView} />}
       {currentView === 'draw-reveal' && (
         <DrawRevealGame 
           words={words} 
