@@ -4,6 +4,8 @@ function isRetryableRateLimit(err) {
   const s = err?.status ?? err?.statusCode;
   if (s === 429) return true;
   const msg = String(err?.message || "").toLowerCase();
+  // NVIDIA: model kuyruğu dolu ("queue max_wait_ms limit reached") — bir süre bu modeli atla.
+  if (msg.includes("max_wait_ms") || (msg.includes("queue") && msg.includes("limit reached"))) return true;
   return msg.includes("rate_limit") || msg.includes("too many requests");
 }
 
@@ -33,13 +35,13 @@ function createFailoverAiProvider(legs, opts = {}) {
     throw new Error("failoverAiProvider: en az iki sağlayıcı gerekli");
   }
 
+  /** Önce birincil uç, sonra listedeki sırayla diğerleri; limitte olanlar en sona. */
   function orderedLegs() {
-    const a = list.find((l) => l.id === primary) || list[0];
-    const b = list.find((l) => l !== a) || list[1];
-    const pair = [a, b].filter(Boolean);
+    const first = list.find((l) => l.id === primary) || list[0];
+    const all = [first, ...list.filter((l) => l !== first)];
     const now = Date.now();
-    const free = pair.filter((l) => metrics.getRateLimitedUntil(l.id) <= now);
-    const blocked = pair.filter((l) => metrics.getRateLimitedUntil(l.id) > now);
+    const free = all.filter((l) => metrics.getRateLimitedUntil(l.id) <= now);
+    const blocked = all.filter((l) => metrics.getRateLimitedUntil(l.id) > now);
     return [...free, ...blocked];
   }
 

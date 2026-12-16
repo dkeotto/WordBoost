@@ -7,26 +7,36 @@ const metrics = require("./aiProviderMetrics");
 
 const DEFAULT_GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1";
 const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_NVIDIA_MODEL = "moonshotai/kimi-k3.1-pro";
+// Sırayla denenir. Kimi en güçlüsü ama ücretsiz katmanda kuyruğu sık doluyor,
+// bu yüzden daha hızlı modeller önde.
+const DEFAULT_NVIDIA_MODELS = "qwen/qwen4-35b-a3b,z-ai/glm-5.3-flash,moonshotai/kimi-k3.1-pro";
 
 // ─── NVIDIA (build.nvidia.com, OpenAI uyumlu) ──────────────────────────────
 function getNvidiaKey() {
   return String(process.env.NVIDIA_API_KEY || "").trim();
 }
 
-function getNvidiaModel() {
-  return String(process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL).trim();
+/** NVIDIA_MODEL virgülle ayrılmış bir liste olabilir: "model-a, model-b". */
+function getNvidiaModels() {
+  const raw = String(process.env.NVIDIA_MODEL || "").trim() || DEFAULT_NVIDIA_MODELS;
+  const list = raw.split(",").map((m) => m.trim()).filter(Boolean);
+  return [...new Set(list)];
 }
 
-/** NVIDIA anahtarı tanımlıysa her kullanıcı için ilk denenen sağlayıcı. */
-function buildNvidiaLeg() {
+function getNvidiaModel() {
+  return getNvidiaModels()[0];
+}
+
+function nvidiaLegId(i) {
+  return i === 0 ? "nvidia" : `nvidia_${i + 1}`;
+}
+
+/** NVIDIA anahtarı tanımlıysa her kullanıcı için önce bu modeller, sırayla denenir. */
+function buildNvidiaLegs() {
   const key = getNvidiaKey();
-  if (!key) return null;
-  return {
-    id: "nvidia",
-    client: createAiGatewayFetchProvider({ apiKey: key, baseURL: NVIDIA_BASE }),
-    model: getNvidiaModel(),
-  };
+  if (!key) return [];
+  const client = createAiGatewayFetchProvider({ apiKey: key, baseURL: NVIDIA_BASE });
+  return getNvidiaModels().map((model, i) => ({ id: nvidiaLegId(i), client, model }));
 }
 
 function normalizeAnthropicApiKey(raw) {
@@ -189,8 +199,7 @@ function createStandardAiRuntime() {
   const gatewayKey = getGatewayKey();
   const geminiFlashLegs = buildGeminiFlashLegs();
   const legs = [];
-  const nvidiaLeg = buildNvidiaLeg();
-  if (nvidiaLeg) legs.push(nvidiaLeg);
+  legs.push(...buildNvidiaLegs());
 
   if (groqKey) legs.push({ id: "groq", client: createOpenAiChatProvider({ apiKey: groqKey }), model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile") });
   if (gatewayKey) legs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
@@ -225,8 +234,7 @@ function createPremiumAiRuntime() {
   if (gatewayKey) standardLegs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
   for (const gl of geminiFlashLegs) standardLegs.push(gl);
 
-  const nvidiaLeg = buildNvidiaLeg();
-  const legs = nvidiaLeg ? [nvidiaLeg, proLeg, ...standardLegs] : [proLeg, ...standardLegs];
+  const legs = [...buildNvidiaLegs(), proLeg, ...standardLegs];
   const legIds = legs.map((l) => l.id);
   if (legs.length === 1) {
     metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
@@ -333,8 +341,9 @@ function formatAiError(err, providerName) {
 }
 
 function getAiAdminSnapshot() {
+  const nvidiaModels = Object.fromEntries(getNvidiaModels().map((m, i) => [nvidiaLegId(i), m]));
   return metrics.getAiAdminSnapshot({
-    nvidia: getNvidiaModel(),
+    ...nvidiaModels,
     groq: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
     ai_gateway: getGatewayModel(),
     anthropic: String(process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022"),
