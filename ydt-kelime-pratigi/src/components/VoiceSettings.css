@@ -1,0 +1,219 @@
+/* Telaffuz ayarları */
+.vs {
+  position: relative;
+  display: inline-flex;
+}
+
+.vs-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wb-border-strong);
+  background: transparent;
+  color: var(--wb-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vs-trigger:hover,
+.vs-trigger[aria-expanded="true"] {
+  background: var(--wb-surface-2);
+  color: var(--wb-text);
+}
+
+.vs-trigger-accent {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--wb-surface-3);
+  color: var(--wb-text);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.vs-backdrop {
+  display: none;
+}
+
+.vs-pop {
+  position: fixed;
+  z-index: 3000;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--wb-radius-md);
+  border: 1px solid var(--wb-border-strong);
+  background: var(--wb-surface);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: var(--wb-text);
+  text-align: left;
+  animation: vs-in 0.16s ease-out;
+}
+
+@keyframes vs-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.vs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vs-head strong {
+  font-size: 0.95rem;
+}
+
+.vs-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-muted);
+  cursor: pointer;
+}
+
+.vs-close:hover {
+  background: var(--wb-surface-2);
+  color: var(--wb-text);
+}
+
+.vs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vs-label {
+  color: var(--wb-faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vs-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--wb-bg);
+  border: 1px solid var(--wb-border);
+}
+
+.vs-seg button {
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wb-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vs-seg button:hover {
+  color: var(--wb-text);
+  background: transparent;
+}
+
+.vs-seg button.is-on {
+  background: var(--wb-surface-3);
+  color: var(--wb-text);
+}
+
+.vs-group select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-border-strong);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.vs-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-primary-line);
+  background: var(--wb-primary-soft);
+  color: var(--wb-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vs-play:hover {
+  background: var(--wb-primary-soft);
+  filter: brightness(1.15);
+}
+
+.vs-note {
+  margin: -4px 0 0;
+  color: var(--wb-faint);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+/* Dokunmatik ekranlar: rahat basılır düğmeler; telefonda alttan açılan panel */
+@media (max-width: 1023px), (pointer: coarse) {
+  .vs-trigger,
+  .vs-close,
+  .vs-seg button,
+  .vs-group select,
+  .vs-play {
+    min-height: 44px;
+  }
+
+  .vs-close {
+    width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .vs-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2999;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .vs-pop {
+    top: auto !important;
+    left: 8px;
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    width: auto;
+    padding: 18px;
+    animation-name: vs-up;
+  }
+
+  @keyframes vs-up {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vs-pop { animation: none; }
+}

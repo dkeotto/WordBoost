@@ -631,3 +631,8 @@
     grid-template-columns: minmax(0, 1fr) 360px;
   }
 }
+
+.wotd-term-row .wotd-voice {
+  margin-left: auto;
+  align-self: center;
+}

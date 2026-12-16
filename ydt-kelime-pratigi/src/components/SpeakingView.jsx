@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pickVoice, readVoicePrefs } from "../utils/speech";
 import { CURATED_SYNONYMS } from "../data/curatedSynonyms.js";
 import { CURATED_PHRASAL_VERBS } from "../data/curatedPhrasalVerbs.js";
 
@@ -95,12 +96,12 @@ function speakTextWithVoice(text, voiceURI, rate = 0.82) {
   if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-US";
   u.rate = rate;
-  if (voiceURI) {
-    const v = (window.speechSynthesis.getVoices() || []).find((x) => x.voiceURI === voiceURI);
-    if (v) u.voice = v;
-  }
+  const all = window.speechSynthesis.getVoices() || [];
+  // Elle seçilmiş ses yoksa kullanıcının telaffuz tercihine göre en doğal ses
+  const v = (voiceURI && all.find((x) => x.voiceURI === voiceURI)) || pickVoice(all, readVoicePrefs());
+  if (v) u.voice = v;
+  u.lang = v?.lang?.replace("_", "-") || "en-US";
   window.speechSynthesis.speak(u);
 }
 
