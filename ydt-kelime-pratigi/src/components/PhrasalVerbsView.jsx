@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildPhrasalQuestionPool } from "../utils/questionGenerators";
+import Icon from "./Icon";
+import { SecHeader, Chips } from "./sections/SecParts";
+import "./sections/sections.css";
 
 const LEVELS = ["ALL", "A1", "A2", "B1", "B2", "C1", "C2"];
 function mulberry32(seed) {
@@ -148,44 +151,29 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
   };
 
   return (
-    <div className="synonyms-view">
-      <div className="syn-header">
-        <h2>Phrasal Verbs Çalışması</h2>
-        <p>
-          Seviye seç, doğru phrasal verb seçeneğini bul. Havuzda{" "}
-          <strong>{allQuestions === null ? "…" : randomizedPool.length}</strong> soru var.
-        </p>
-      </div>
+    <div className="synonyms-view sec-page sec-page--narrow">
+      <SecHeader
+        eyebrow="Oyun · Phrasal verbs"
+        icon="puzzle"
+        title="Doğru phrasal verb"
+        sub={allQuestions === null ? "Sorular hazırlanıyor…" : `Fiile uyan doğru phrasal verb seçeneğini bul. Seviye seçerek zorluğu ayarla · ${randomizedPool.length} soru`}
+      />
 
-      {allQuestions === null && (
-        <div className="empty-state" role="status">
-          Sorular hazırlanıyor… (büyük havuz bir kez oluşturuluyor, lütfen bekle)
-        </div>
-      )}
-
-      <div
-        className="syn-controls"
-        style={allQuestions === null ? { opacity: 0.5, pointerEvents: "none" } : undefined}
-      >
-        <label>Seviye:</label>
-        <select
+      <div className="syn-controls" aria-busy={allQuestions === null}>
+        <Chips
+          options={LEVELS.map((lv) => ({ value: lv, label: lv === "ALL" ? "Tümü" : lv, disabled: allQuestions === null }))}
           value={level}
-          onChange={(e) => {
-            setLevel(e.target.value);
+          onChange={(lv) => {
+            setLevel(lv);
             setIndex(0);
             setSelected("");
             setRecentKeys([]);
           }}
-        >
-          {LEVELS.map((lv) => (
-            <option key={lv} value={lv}>
-              {lv}
-            </option>
-          ))}
-        </select>
-        <div className="syn-score">
-          <span>✅ Doğru: {score.correct}</span>
-          <span>❌ Yanlış: {score.wrong}</span>
+          label="Seviye"
+        />
+        <div className="syn-score" aria-label="Skor">
+          <span className="is-good"><Icon name="check" size={15} /> {score.correct}</span>
+          <span className="is-bad"><Icon name="x" size={15} /> {score.wrong}</span>
         </div>
       </div>
       <div className="syn-progress">
@@ -202,7 +190,7 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
             <span className="syn-level-badge">{question.level}</span>
             <span className="syn-qno">Soru {questionNo}/{total}</span>
           </div>
-          <h3>Base Verb: {question.base}</h3>
+          <h3 lang="en">{question.base}</h3>
           <p>Doğru phrasal verb seçeneğini seç:</p>
           {question.meaning && <p className="syn-sub">Not: {question.meaning}</p>}
           {question.example && <p className="syn-sub">Örnek: {question.example}</p>}
@@ -222,12 +210,12 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
           </div>
           {selected && (
             <div className="syn-result">
-              {selected === question.correct ? "Harika! Doğru cevap." : `Doğru cevap: ${question.correct}`}
+              {selected === question.correct ? "Doğru." : `Doğru cevap: ${question.correct}`}
             </div>
           )}
           <div className="syn-nav-buttons">
-            <button className="syn-prev-btn" onClick={prev} disabled={index === 0}>Önceki Soru</button>
-            <button className="syn-next-btn" onClick={next}>Sonraki Soru</button>
+            <button className="syn-prev-btn" onClick={prev} disabled={index === 0}><Icon name="chevronLeft" size={16} /> Önceki</button>
+            <button className="syn-next-btn" onClick={next}>Sonraki <Icon name="chevronRight" size={16} /></button>
           </div>
         </div>
       )}

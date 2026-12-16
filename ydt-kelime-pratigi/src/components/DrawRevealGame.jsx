@@ -1,6 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { apiUrl } from '../utils/apiUrl';
+import Icon from './Icon';
+import { SecHeader } from './sections/SecParts';
+import { isFavorite } from '../utils/favorites';
+import './sections/sections.css';
 
 // 400px thumbnails — hızlı yükleme, yeterli kalite
 const FAMOUS_PAINTINGS = [
@@ -102,7 +106,7 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
 
     if (isCorrect) {
       if (playSound) playSound('correct');
-      setFeedback({ type: 'correct', message: 'Doğru!' });
+      setFeedback({ type: 'correct', message: 'Doğru. Bir parça daha açıldı.', picked: selectedWord.term });
       setScore(prev => prev + 10);
       const newRevealed = [...revealedTiles, revealedTiles.length];
       setRevealedTiles(newRevealed);
@@ -120,7 +124,7 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
       }
     } else {
       if (playSound) playSound('wrong');
-      setFeedback({ type: 'wrong', message: `Yanlış! Doğru cevap: ${currentQuestion.meaning}` });
+      setFeedback({ type: 'wrong', message: `Doğrusu: ${currentQuestion.meaning}`, picked: selectedWord.term });
     }
 
     if (onUpdateStats) onUpdateStats(isCorrect, currentQuestion.term);
@@ -146,87 +150,89 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
     }
   };
 
-  // ── MENU ──────────────────────────────────────────────────────────────────
+  const progressBar = (done) => (
+    <div className="sec-progress"><span style={{ width: `${(done / totalTiles) * 100}%` }} /></div>
+  );
+  const topBar = (done) => (
+    <div className="sec-quiz-top sec-quiz-top--wide">
+      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={() => setGameState('menu')}>
+        <Icon name="close" size={15} /> Bırak
+      </button>
+      <div className="sec-game-stats">
+        <span><Icon name="star" size={15} /> {score}</span>
+        <span><Icon name="grid" size={15} /> {done}/{totalTiles}</span>
+      </div>
+    </div>
+  );
+
+  // ── BAŞLANGIÇ ─────────────────────────────────────────────────────────────
   if (gameState === 'menu') {
     return (
-      <div className="draw-reveal-game menu-view">
-        <div className="game-start-screen">
-          <div className="game-icon-banner">🖼️</div>
-          <h2>Resim Bulmaca</h2>
-          <p>9 soruyu doğru cevaplayarak gizli tabloyu keşfet!</p>
-          <div className="game-rules">
-            <div className="rule-item"><span className="icon">🎨</span><span>Tabloyu Aç</span></div>
-            <div className="rule-item"><span className="icon">🧠</span><span>Kelime Dağarcığını Test Et</span></div>
-            <div className="rule-item"><span className="icon">🏆</span><span>Ressam Rozetini Kazan</span></div>
-          </div>
-          <button className="start-game-btn" onClick={startNewGame}>OYUNU BAŞLAT</button>
-        </div>
+      <div className="sec-page sec-page--narrow">
+        <SecHeader eyebrow="Oyun" icon="palette" title="Resim bulmaca" sub="Her doğru cevap gizli tablonun bir parçasını açar. Dokuz parçayı aç, tabloyu ve ressamını keşfet." />
+        <section className="sec-card sec-setup">
+          <ul className="sec-facts">
+            <li><Icon name="grid" size={15} /> 9 parça, her doğru cevap 1 parça</li>
+            <li><Icon name="star" size={15} /> Doğru cevap başına 10 puan</li>
+            <li><Icon name="trophy" size={15} /> Tabloyu tamamlayana Ressam rozeti</li>
+          </ul>
+          <button type="button" className="sec-btn sec-btn--primary sec-btn--block sec-btn--lg" onClick={startNewGame} disabled={words.length < 4}>
+            <Icon name="play" size={18} /> Oyunu başlat
+          </button>
+        </section>
       </div>
     );
   }
 
-  // ── FINISHED ──────────────────────────────────────────────────────────────
+  // ── BİTTİ ─────────────────────────────────────────────────────────────────
   if (gameState === 'finished' && currentPainting) {
     return (
-      <div className="draw-reveal-game">
-        <div className="game-header">
-          <h2>🎨 Tabloyu Keşfet</h2>
-          <div className="game-stats">
-            <span className="game-score">Puan: {score}</span>
-            <span className="game-progress">İlerleme: {totalTiles}/{totalTiles}</span>
-          </div>
-        </div>
-        <div className="game-finished-overlay">
-          <div className="game-finished-painting">
+      <div className="sec-page sec-page--narrow draw-reveal-game">
+        {topBar(totalTiles)}
+        {progressBar(totalTiles)}
+        <section className="sec-card sec-result">
+          <div className="dr-finished-image">
             <img
               src={imgError ? getFallback(currentPainting?.id || 1) : currentPainting.url}
-              alt={currentPainting.title}
+              alt={`${currentPainting.title}, ${currentPainting.artist}`}
               onLoad={() => setImgLoaded(true)}
               onError={() => { setImgLoaded(true); setImgError(true); }}
             />
           </div>
-          <div className="finished-card">
-            <h3>🎉 Tebrikler!</h3>
-            <p>
-              <strong>"{currentPainting.title}"</strong><br />
-              <span style={{ color: '#aaa', fontSize: '0.9rem' }}>{currentPainting.artist}</span>
-            </p>
-            <p style={{ color: '#ffcc80', fontWeight: 700, fontSize: '1.1rem', margin: '0.5rem 0' }}>
-              {score} puan kazandın!
-            </p>
-            <div className="finished-buttons">
-              <button className="btn-primary" onClick={startNewGame}>Yeni Tablo</button>
-            </div>
+          <h2>{currentPainting.title}</h2>
+          <p className="sec-muted">{currentPainting.artist}</p>
+          <dl className="sec-stats">
+            <div><dt>Puan</dt><dd className="is-brand">{score}</dd></div>
+            <div><dt>Açılan</dt><dd>{totalTiles}/{totalTiles}</dd></div>
+          </dl>
+          <div className="sec-actions">
+            <button type="button" className="sec-btn sec-btn--primary" onClick={startNewGame}><Icon name="repeat" size={16} /> Yeni tablo</button>
+            <button type="button" className="sec-btn sec-btn--ghost" onClick={() => setGameState('menu')}>Kapat</button>
           </div>
-        </div>
+        </section>
       </div>
     );
   }
 
-  // ── PLAYING ───────────────────────────────────────────────────────────────
+  // ── OYUN ──────────────────────────────────────────────────────────────────
+  const isFav = currentQuestion ? isFavorite(favorites, currentQuestion) : false;
   return (
-    <div className="draw-reveal-game">
-      <div className="game-header">
-        <h2>🎨 Tabloyu Keşfet</h2>
-        <div className="game-stats">
-          <span className="game-score">Puan: {score}</span>
-          <span className="game-progress">İlerleme: {revealedTiles.length}/{totalTiles}</span>
-        </div>
-      </div>
+    <div className="sec-page sec-page--mid draw-reveal-game">
+      {topBar(revealedTiles.length)}
+      {progressBar(revealedTiles.length)}
 
-      <div className="game-container">
-        <div className="painting-canvas" style={{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }}>
+      <div className="dr-layout">
+        <div className="painting-canvas dr-canvas" style={{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }}>
           {currentPainting && (
             <img
               src={imgError ? getFallback(currentPainting?.id || 1) : currentPainting.url}
-              alt="Keşfediliyor..."
+              alt=""
               className="painting-image"
               onLoad={() => setImgLoaded(true)}
               onError={() => { setImgLoaded(true); setImgError(true); }}
               crossOrigin="anonymous"
             />
           )}
-          {/* Sadece cache'de yoksa ve henüz yüklenmemişse spinner göster */}
           {!imgLoaded && (
             <div className="painting-loading">
               <div className="painting-spinner" />
@@ -235,46 +241,62 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
           )}
           {Array.from({ length: totalTiles }).map((_, idx) => (
             <div key={idx} className={`painting-tile ${revealedTiles.includes(idx) ? 'revealed' : ''}`}>
-              {!revealedTiles.includes(idx) && <div className="tile-placeholder">?</div>}
+              {!revealedTiles.includes(idx) && <div className="tile-placeholder">{idx + 1}</div>}
             </div>
           ))}
         </div>
 
-        {gameState === 'playing' && currentQuestion && (
-          <div className="question-area">
-            <div className="question-card">
-              <div className="question-term-row">
-                <div className="action-buttons">
-                  <button className="game-action-btn speak" onClick={() => speakWord(currentQuestion)} title="Telaffuz">🔊</button>
-                  <button className="game-action-btn favorite" onClick={() => toggleFavorite(currentQuestion)} title="Favorilere Ekle">
-                    {(favorites || []).find(w => w.term === currentQuestion.term) ? '⭐' : '☆'}
+        {currentQuestion && (
+          <div className="dr-play">
+            <section className="sec-card sec-question">
+              <span className="sec-question-lang">İngilizce{currentQuestion.level ? ` · ${currentQuestion.level}` : ''}</span>
+              <h2 lang="en">{currentQuestion.term}</h2>
+              <p>Türkçe anlamı hangisi?</p>
+              <div className="dr-q-actions">
+                {speakWord && (
+                  <button type="button" className="sec-icon-btn" onClick={() => speakWord(currentQuestion)} aria-label="Telaffuzu dinle">
+                    <Icon name="volume" size={18} />
                   </button>
-                </div>
-                <span className="question-level">{currentQuestion.level}</span>
+                )}
+                {toggleFavorite && (
+                  <button
+                    type="button"
+                    className={`sec-icon-btn sec-fav${isFav ? ' is-on' : ''}`}
+                    onClick={() => toggleFavorite(currentQuestion)}
+                    aria-pressed={isFav}
+                    aria-label={isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                  >
+                    <Icon name="star" size={18} />
+                  </button>
+                )}
               </div>
-              <h3>{currentQuestion.term}</h3>
-              <p className="question-hint">Anlamı nedir?</p>
+            </section>
+
+            <div className="sec-options dr-options">
+              {options.map((opt, idx) => {
+                let state = '';
+                if (feedback) {
+                  if (opt.term === currentQuestion.term) state = ' is-correct';
+                  else if (opt.term === feedback.picked) state = ' is-wrong';
+                  else state = ' is-dim';
+                }
+                return (
+                  <button key={opt.term} type="button" className={`sec-option${state}`} onClick={() => handleAnswer(opt)} disabled={!!feedback}>
+                    <kbd>{'ABCD'[idx]}</kbd>
+                    <span>{opt.meaning}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="options-grid">
-              {options.map((opt, idx) => (
-                <button
-                  key={idx}
-                  className={`option-btn ${feedback && opt.term === currentQuestion.term ? 'correct' : ''}`}
-                  onClick={() => handleAnswer(opt)}
-                  disabled={!!feedback}
-                >
-                  {opt.meaning}
-                </button>
-              ))}
-            </div>
+            {feedback && (
+              <div className={`sec-verdict ${feedback.type === 'correct' ? 'is-good' : 'is-bad'}`} role="status">
+                <span>{feedback.message}</span>
+              </div>
+            )}
           </div>
         )}
       </div>
-
-      {feedback && (
-        <div className={`game-feedback ${feedback.type}`}>{feedback.message}</div>
-      )}
     </div>
   );
 };
