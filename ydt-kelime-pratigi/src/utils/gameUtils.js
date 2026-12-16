@@ -1,5 +1,24 @@
 let audioCtx;
 
+/** Yumuşak, kısa bir nota: hızlı giriş, doğal sönüm. */
+function tone(ctx, { freq, start, dur, gain = 0.12, type = "sine" }) {
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(gain, start + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  osc.connect(g);
+  g.connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + dur + 0.02);
+}
+
+/**
+ * Geri bildirim sesleri: correct (iki notalı çan), wrong (alçak, sakin tek nota),
+ * milestone (yükselen üç nota).
+ */
 export const playSound = (type) => {
   try {
     if (!audioCtx) {
@@ -8,27 +27,15 @@ export const playSound = (type) => {
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
-
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-
+    const t = audioCtx.currentTime + 0.01;
     if (type === 'correct') {
-      oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime);
-      oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
-      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-      oscillator.start(audioCtx.currentTime);
-      oscillator.stop(audioCtx.currentTime + 0.3);
+      tone(audioCtx, { freq: 659.25, start: t, dur: 0.22, gain: 0.1 });
+      tone(audioCtx, { freq: 987.77, start: t + 0.07, dur: 0.32, gain: 0.08 });
+    } else if (type === 'milestone') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(audioCtx, { freq: f, start: t + i * 0.08, dur: 0.38, gain: 0.08 }));
     } else {
-      oscillator.frequency.setValueAtTime(200, audioCtx.currentTime);
-      oscillator.frequency.setValueAtTime(150, audioCtx.currentTime + 0.2);
-      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
-      oscillator.start(audioCtx.currentTime);
-      oscillator.stop(audioCtx.currentTime + 0.4);
+      tone(audioCtx, { freq: 293.66, start: t, dur: 0.28, gain: 0.09, type: 'triangle' });
+      tone(audioCtx, { freq: 246.94, start: t + 0.09, dur: 0.3, gain: 0.06, type: 'triangle' });
     }
   } catch (e) {
     console.log('Ses çalınamadı:', e);

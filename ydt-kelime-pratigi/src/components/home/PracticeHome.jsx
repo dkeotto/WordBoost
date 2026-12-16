@@ -4,6 +4,7 @@ import Icon from "../Icon";
 import WordOfTheDayCard from "./WordOfTheDayCard";
 import DailyGoalCard from "./DailyGoalCard";
 import TipCard from "./TipCard";
+import VoiceSettings from "../VoiceSettings";
 import { lastSevenDays, readDailyGoal } from "./homeData";
 import "./home.css";
 
@@ -52,6 +53,7 @@ export default function PracticeHome({
   setShowExample,
   feedback,
   feedbackMessage,
+  combo = 0,
   favorites,
   toggleFavorite,
   speakWord,
@@ -157,8 +159,14 @@ export default function PracticeHome({
           <span className="home-bar" aria-hidden="true">
             <i style={{ width: `${progressPct}%` }} />
           </span>
-          <span className="home-stat"><i className="dot dot--good" />{stats.known} biliyorum</span>
-          <span className="home-stat"><i className="dot dot--bad" />{stats.unknown} bilmiyorum</span>
+          <span className="home-stat"><i className="dot dot--good" />{stats.known}<span className="home-stat-label"> biliyorum</span></span>
+          <span className="home-stat"><i className="dot dot--bad" />{stats.unknown}<span className="home-stat-label"> bilmiyorum</span></span>
+          {combo >= 2 ? (
+            <span key={combo} className={`home-combo ${combo >= 5 ? "is-hot" : ""}`} title="Üst üste doğru">
+              <Icon name="flame" size={13} /> {combo} üst üste
+            </span>
+          ) : null}
+          <VoiceSettings className="home-voice" />
           <button type="button" className="home-iconbtn home-iconbtn--sm" onClick={resetStats} title="Bu oturumun sayaçlarını sıfırla" aria-label="Sayaçları sıfırla">
             <Icon name="repeat" size={15} />
           </button>
@@ -186,10 +194,10 @@ export default function PracticeHome({
         )}
 
         <div className="home-answers">
-          <button type="button" className="home-ans home-ans--no" onClick={() => handleAnswer(false)} disabled={buttonCooldown || !currentWord}>
+          <button type="button" className={`home-ans home-ans--no ${feedback?.type === "wrong" ? "is-flash" : ""}`} onClick={() => handleAnswer(false)} disabled={buttonCooldown || !currentWord}>
             <Icon name="x" size={18} /> Bilmiyorum
           </button>
-          <button type="button" className="home-ans home-ans--yes" onClick={() => handleAnswer(true)} disabled={buttonCooldown || !currentWord}>
+          <button type="button" className={`home-ans home-ans--yes ${feedback?.type === "correct" ? "is-flash" : ""}`} onClick={() => handleAnswer(true)} disabled={buttonCooldown || !currentWord}>
             <Icon name="check" size={18} /> Biliyorum
           </button>
         </div>

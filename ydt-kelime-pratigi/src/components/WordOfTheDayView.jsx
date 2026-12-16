@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Icon from "./Icon";
+import VoiceSettings from "./VoiceSettings";
 import {
   WOTD_ENTRIES,
   istanbulDateKey,
@@ -112,6 +113,7 @@ export default function WordOfTheDayView({ slug, onSelectSlug, speakWord, setCur
             <button type="button" className="wotd-iconbtn" onClick={speak} aria-label={`${entry.term} kelimesini dinle`} title="Dinle">
               <Icon name="volume" size={20} />
             </button>
+            <VoiceSettings label="Aksan" className="wotd-voice" />
           </div>
           <div className="wotd-tags">
             <span className="wotd-ipa">{entry.ipa}</span>

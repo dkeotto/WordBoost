@@ -1,5 +1,8 @@
 import React, { memo } from 'react';
 import Icon from './Icon';
+import './answerFx.css';
+
+const FX_ICON = { known: 'checkCircle', unknown: 'repeat', combo: 'flame', goal: 'trophy' };
 
 const Flashcard = memo(({
   word,
@@ -19,6 +22,9 @@ const Flashcard = memo(({
   const termLen = (word.term || "").length;
   const termSize = termLen > 18 ? "is-xlong" : termLen > 12 ? "is-long" : "";
   const meaningSize = (word.meaning || "").length > 45 ? "is-long" : "";
+  // Cevap geri bildirimi: ton (known / unknown / combo / goal), başlık ve kısa açıklama
+  const fxTone = feedback ? (feedback.tone || (feedback.type === 'correct' ? 'known' : 'unknown')) : null;
+  const fxTitle = feedback ? (feedback.title || feedbackMessage) : '';
 
   return (
     <div className="flashcard-container">
@@ -29,7 +35,7 @@ const Flashcard = memo(({
       */}
       <div
         key={word.term}
-        className="flashcard"
+        className={`flashcard ${fxTone ? `is-answered is-${fxTone}` : ''}`}
         onClick={flipCard}
         role="button"
         tabIndex={0}
@@ -78,6 +84,17 @@ const Flashcard = memo(({
             <span className="flashcard-back-term">{word.term}</span>
           </div>
         </div>
+        {feedback && (
+          <div key={feedback.id} className={`answer-fx answer-fx--${fxTone}`} role="status" aria-live="polite">
+            <span className="answer-fx-badge">
+              <Icon name={FX_ICON[fxTone] || 'check'} size={fxTone === 'known' || fxTone === 'unknown' ? 26 : 28} />
+            </span>
+            <span className="answer-fx-text">
+              <strong>{fxTitle}</strong>
+              {feedback.detail ? <small>{feedback.detail}</small> : null}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="extra-info-buttons">
@@ -112,14 +129,6 @@ const Flashcard = memo(({
         </div>
       )}
 
-      {feedback && (
-        <div
-          key={feedback.id}
-          className={`feedback ${feedback.type}`}
-        >
-          {feedbackMessage}
-        </div>
-      )}
     </div>
   );
 });

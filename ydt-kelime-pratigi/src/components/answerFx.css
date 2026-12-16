@@ -1,0 +1,254 @@
+/* Biliyorum / Bilmiyorum geri bildirimi: kartın üzerinde kısa, sakin bir onay */
+
+.flashcard {
+  --fx-known: #3ecf8e;
+  --fx-unknown: #7aa2f7;
+  --fx-gold: #ff9f1c;
+  animation: fx-card-in 0.24s ease-out backwards;
+}
+
+@keyframes fx-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.99);
+  }
+}
+
+/* Cevaplanan kart: kenar rengi, ardından yana kayıp çıkış */
+.flashcard.is-answered .card-front,
+.flashcard.is-answered .card-back {
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+.flashcard.is-known .card-front,
+.flashcard.is-known .card-back {
+  border-color: rgba(62, 207, 142, 0.55) !important;
+  box-shadow: 0 0 0 1px rgba(62, 207, 142, 0.25), 0 14px 40px -18px rgba(62, 207, 142, 0.5);
+}
+
+.flashcard.is-unknown .card-front,
+.flashcard.is-unknown .card-back {
+  border-color: rgba(122, 162, 247, 0.5) !important;
+  box-shadow: 0 0 0 1px rgba(122, 162, 247, 0.2), 0 14px 40px -18px rgba(122, 162, 247, 0.45);
+}
+
+.flashcard.is-combo .card-front,
+.flashcard.is-combo .card-back,
+.flashcard.is-goal .card-front,
+.flashcard.is-goal .card-back {
+  border-color: rgba(255, 159, 28, 0.6) !important;
+  box-shadow: 0 0 0 1px rgba(255, 159, 28, 0.3), 0 18px 50px -16px rgba(255, 159, 28, 0.55);
+}
+
+.flashcard.is-known,
+.flashcard.is-unknown {
+  animation: fx-card-out-right 0.3s cubic-bezier(0.4, 0, 1, 1) 0.54s forwards;
+}
+
+.flashcard.is-unknown {
+  animation-name: fx-card-out-left;
+}
+
+.flashcard.is-combo,
+.flashcard.is-goal {
+  animation: fx-card-out-right 0.3s cubic-bezier(0.4, 0, 1, 1) 1.12s forwards;
+}
+
+@keyframes fx-card-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px) rotate(1.2deg);
+  }
+}
+
+@keyframes fx-card-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px) rotate(-1.2deg);
+  }
+}
+
+/* Kartın üzerindeki onay katmanı */
+.answer-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  border-radius: inherit;
+  background: rgba(14, 15, 17, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  text-align: center;
+  animation: fx-veil 0.18s ease-out both;
+  --fx-c: var(--fx-known);
+}
+
+.answer-fx--unknown { --fx-c: var(--fx-unknown); }
+.answer-fx--combo,
+.answer-fx--goal { --fx-c: var(--fx-gold); }
+
+@keyframes fx-veil {
+  from { opacity: 0; }
+}
+
+.answer-fx-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--fx-c);
+  background: color-mix(in srgb, var(--fx-c) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fx-c) 45%, transparent);
+  animation: fx-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Yayılan halka */
+.answer-fx-badge::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--fx-c);
+  opacity: 0;
+  animation: fx-ring 0.7s ease-out 0.08s;
+}
+
+@keyframes fx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes fx-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+/* Onay işareti çizilerek gelir */
+.answer-fx--known .wb-icon circle,
+.answer-fx--known .wb-icon path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: fx-draw 0.42s ease-out 0.06s forwards;
+}
+
+.answer-fx--known .wb-icon path {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation-delay: 0.2s;
+  animation-duration: 0.26s;
+}
+
+@keyframes fx-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.answer-fx--unknown .wb-icon {
+  animation: fx-spin 0.6s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+}
+
+@keyframes fx-spin {
+  from { transform: rotate(-120deg); }
+}
+
+/* Kilometre taşları: daha büyük rozet ve parıltı */
+.answer-fx--combo .answer-fx-badge,
+.answer-fx--goal .answer-fx-badge {
+  width: 76px;
+  height: 76px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fx-c) 55%, transparent), 0 0 36px -6px var(--fx-c);
+}
+
+.answer-fx--combo .answer-fx-badge::before,
+.answer-fx--goal .answer-fx-badge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--fx-c);
+  opacity: 0;
+  box-shadow:
+    0 -52px 0 0 var(--fx-c), 37px -37px 0 -1px #ffd27a, 52px 0 0 0 var(--fx-c), 37px 37px 0 -1px #ffd27a,
+    0 52px 0 0 var(--fx-c), -37px 37px 0 -1px #ffd27a, -52px 0 0 0 var(--fx-c), -37px -37px 0 -1px #ffd27a;
+  animation: fx-burst 0.8s ease-out 0.12s;
+}
+
+@keyframes fx-burst {
+  from {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.answer-fx-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: fx-rise 0.32s ease-out 0.08s both;
+}
+
+.answer-fx-text strong {
+  color: var(--wb-text, #eceef1);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.answer-fx--combo .answer-fx-text strong,
+.answer-fx--goal .answer-fx-text strong {
+  font-size: 1.45rem;
+}
+
+.answer-fx-text small {
+  color: var(--wb-muted, #9aa1ab);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard,
+  .flashcard.is-known,
+  .flashcard.is-unknown,
+  .flashcard.is-combo,
+  .flashcard.is-goal,
+  .answer-fx-badge,
+  .answer-fx-badge::after,
+  .answer-fx-badge::before,
+  .answer-fx-text,
+  .answer-fx .wb-icon,
+  .answer-fx .wb-icon circle,
+  .answer-fx .wb-icon path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

@@ -34,6 +34,9 @@ import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
 import { playSound, generateOptions } from "./utils/gameUtils";
 import { applySeo } from "./seo/applySeo";
+import { speak } from "./utils/speech";
+import { feedbackFor, countToday } from "./utils/answerFeedback";
+import { readDailyGoal } from "./components/home/homeData";
 import { pathForView, viewForPath, SITE_INFO_TABS } from "./seo/routes";
 import "./App.css";
 import "./styles/theme.css";
@@ -1235,6 +1238,8 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  // Üst üste "biliyorum" sayısı (geri bildirimde seri göstergesi)
+  const [combo, setCombo] = useState(0);
   const [roomCode, setRoomCode] = useState('');
   const [username, setUsername] = useState('');
   const [users, setUsers] = useState([]);
@@ -1336,14 +1341,11 @@ function App() {
     setTimeout(() => setButtonCooldown(false), duration);
   };
 
-  const showFeedbackAnim = (type) => {
-    const correctMessages = ["🔥 Aferin!", "⚡ Süper!", "🚀 İyi gidiyorsun!", "💪 Harika!", "🎯 Tam isabet!", "👏 Çok iyi!"];
-    const wrongMessages = ["📚 Öğreniyoruz", "💡 Çalışmaya devam", "🧠 Yeni kelime öğrendin", "📖 Bir dahaki sefere", "🔁 Tekrar edeceğiz", "✨ Sorun değil!"];
-    const list = type === "correct" ? correctMessages : wrongMessages;
-    setFeedbackMessage(list[Math.floor(Math.random() * list.length)]);
-    playSound(type);
-    setFeedback({ type, id: Date.now() });
-    setTimeout(() => setFeedback(null), 800);
+  const showFeedbackAnim = (type, info) => {
+    const fx = info || feedbackFor({ known: type === "correct" });
+    setFeedbackMessage(fx.title);
+    playSound(fx.milestone ? "milestone" : type);
+    setFeedback({ type, id: Date.now(), ...fx });
   };
 
   const nextWord = () => {
@@ -1355,11 +1357,9 @@ function App() {
     }
   };
 
+  // Telaffuz: kullanıcının seçtiği aksan, hız ve cihazdaki en doğal ses (utils/speech)
   const speakWord = (wordObj) => {
-    if (!wordObj?.term || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(wordObj.term); u.lang = 'en-US'; u.rate = 0.9;
-    window.speechSynthesis.speak(u);
+    if (wordObj?.term) speak(wordObj.term);
   };
 
   const triggerAssignmentProgress = (taskType, amount = 1) => {
@@ -1374,7 +1374,6 @@ function App() {
   const handleAnswer = (isKnown) => {
     if (buttonCooldown || !currentWord) return;
     triggerAssignmentProgress("general_practice", 1);
-    triggerCooldown(800);
     
     // Update React local state
     setStats(prev => ({ ...prev, studied: prev.studied + 1, known: isKnown ? prev.known + 1 : prev.known, unknown: isKnown ? prev.unknown : prev.unknown + 1 }));
@@ -1409,11 +1408,17 @@ function App() {
        }).catch(() => {});
     }
 
-    showFeedbackAnim(isKnown ? "correct" : "wrong");
-    setTimeout(() => { 
-      if (currentWordIndex < practiceWords.length - 1) nextWord(); 
-      else alert("Tebrikler! Tüm kelimeleri tamamladın."); 
-    }, 800);
+    const nextCombo = isKnown ? combo + 1 : 0;
+    setCombo(nextCombo);
+    const fx = feedbackFor({ known: isKnown, combo: nextCombo, todayCount: countToday(newHistory), goal: readDailyGoal() });
+    showFeedbackAnim(isKnown ? "correct" : "wrong", fx);
+    // Kilometre taşlarında kutlama biraz daha uzun kalır
+    const hold = fx.milestone ? 1400 : 820;
+    triggerCooldown(hold);
+    setTimeout(() => {
+      if (currentWordIndex < practiceWords.length - 1) nextWord();
+      else alert("Tebrikler! Tüm kelimeleri tamamladın.");
+    }, hold);
   };
 
   const createRoom = () => {
@@ -1664,7 +1669,7 @@ function App() {
   // Feedback auto-clear
   useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => { setFeedback(null); setFeedbackMessage(''); }, 1200);
+    const t = setTimeout(() => { setFeedback(null); setFeedbackMessage(''); }, feedback.milestone ? 1400 : 820);
     return () => clearTimeout(t);
   }, [feedback]);
 
@@ -1796,7 +1801,8 @@ function App() {
               buttonCooldown={buttonCooldown}
               prevWord={() => { setCurrentWordIndex(prev => Math.max(0, prev - 1)); setIsFlipped(false); setShowHint(false); setShowExample(false); }}
               nextWord={nextWord}
-              resetStats={() => setStats({ studied: 0, known: 0, unknown: 0 })}
+              resetStats={() => { setStats({ studied: 0, known: 0, unknown: 0 }); setCombo(0); }}
+              combo={combo}
               setPracticeLevel={setPracticeLevel}
               practiceLevel={practiceLevel}
               isFlipped={isFlipped}

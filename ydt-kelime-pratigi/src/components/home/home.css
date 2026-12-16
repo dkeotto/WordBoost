@@ -1065,3 +1065,85 @@
     transition: none;
   }
 }
+
+/* Telaffuz ayarı sayaç satırının sağında */
+.home-meta .home-voice {
+  margin-left: auto;
+}
+
+.home-meta .home-voice + .home-iconbtn {
+  margin-left: -8px;
+}
+
+@media (max-width: 767px) {
+  .home-meta .vs-trigger-text {
+    display: none;
+  }
+}
+
+/* Cevap düğmeleri: basılınca kısa bir parlama */
+.home-ans.is-flash {
+  animation: home-ans-flash 0.45s ease-out;
+}
+
+.home-ans--yes.is-flash {
+  background: rgba(62, 207, 142, 0.22);
+  border-color: rgba(62, 207, 142, 0.7);
+}
+
+.home-ans--no.is-flash {
+  background: rgba(122, 162, 247, 0.16);
+  border-color: rgba(122, 162, 247, 0.6);
+  color: #bcd0ff;
+}
+
+@keyframes home-ans-flash {
+  30% { transform: scale(0.97); }
+}
+
+/* Üst üste doğru göstergesi */
+.home-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-border-strong);
+  color: var(--wb-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: home-combo-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.home-combo .wb-icon {
+  color: var(--wb-primary);
+}
+
+.home-combo.is-hot {
+  border-color: var(--wb-primary-line);
+  background: var(--wb-primary-soft);
+  color: var(--wb-primary);
+}
+
+@keyframes home-combo-pop {
+  from { transform: scale(0.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-ans.is-flash,
+  .home-combo {
+    animation: none;
+  }
+}
+
+/* Telefonda sayaç satırı tek satıra sığsın */
+@media (max-width: 767px) {
+  .home-stat-label {
+    display: none;
+  }
+
+  .home-meta .home-voice + .home-iconbtn {
+    margin-left: 0;
+  }
+}
