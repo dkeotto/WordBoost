@@ -60,6 +60,11 @@ export async function proxyApiToBackend(request) {
 
   const out = new Headers(res.headers);
   out.delete("connection");
+  // fetch() sıkıştırılmış cevabı kendisi açar; gövde artık düz metindir.
+  // "Content-Encoding: gzip" başlığı kalırsa tarayıcı düz metni açmaya çalışır
+  // ve istek "Failed to fetch" ile düşer. Uzunluk da artık doğru değildir.
+  out.delete("content-encoding");
+  out.delete("content-length");
   return new Response(res.body, {
     status: res.status,
     statusText: res.statusText,
