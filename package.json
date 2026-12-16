@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/smoke.test.js tests/authToken.test.js tests/aiUsage.test.js tests/billingPlans.test.js tests/paddleSignature.test.js tests/premium.test.js tests/premiumDisplay.test.js tests/userSearch.test.js tests/seo.test.mjs tests/wordMigration.test.js tests/wordOfTheDay.test.mjs tests/profileStats.test.mjs tests/speech.test.mjs tests/answerFeedback.test.mjs tests/dashboardStats.test.mjs tests/adminInsights.test.js tests/sections.test.mjs",
+    "test": "node --test tests/smoke.test.js tests/authToken.test.js tests/aiUsage.test.js tests/billingPlans.test.js tests/paddleSignature.test.js tests/premium.test.js tests/premiumDisplay.test.js tests/userSearch.test.js tests/seo.test.mjs tests/wordMigration.test.js tests/wordOfTheDay.test.mjs tests/profileStats.test.mjs tests/speech.test.mjs tests/answerFeedback.test.mjs tests/dashboardStats.test.mjs tests/adminInsights.test.js tests/sections.test.mjs tests/vercelProxy.test.mjs",
     "smoke": "node scripts/smokeBoot.js",
     "check": "node scripts/checkSyntax.js",
     "data:validate": "node scripts/validateWordData.js",
