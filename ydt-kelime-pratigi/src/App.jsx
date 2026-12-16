@@ -1877,6 +1877,7 @@ function App() {
           onLevelSelect={(lvl) => { setPracticeLevel(lvl); setCurrentView('practice'); }}
           onStartCustom={startCustomPractice}
           onViewChange={setCurrentView}
+          speakWord={speakWord}
         />
       )}
 
@@ -1976,7 +1977,7 @@ function App() {
       {currentView === 'classroom' && <ClassroomView user={user} setCurrentView={setCurrentView} startCustomPractice={startCustomPractice} />}
       {currentView === 'pricing' && <PricingPage user={user} onBack={() => setCurrentView('practice')} onGoPremium={() => setShowPricing(true)} />}
       {currentView === 'profile' && (
-        <ProfileView user={user} setUser={setUser} logout={onLogout} setCurrentView={setCurrentView} onLogin={() => setShowLogin(true)} speakWord={speakWord} />
+        <ProfileView user={user} setUser={setUser} logout={onLogout} setCurrentView={setCurrentView} onLogin={() => setShowLogin(true)} speakWord={speakWord} practiceHistory={practiceHistory} words={words} onLevelSelect={(lvl) => { setPracticeLevel(lvl); setCurrentView('practice'); }} />
       )}
       {currentView === 'public-profile' && (
         <PublicProfileView

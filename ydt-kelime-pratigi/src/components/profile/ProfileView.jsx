@@ -8,6 +8,10 @@ import { profileSummary } from "../../utils/profileStats";
 import { apiUrl } from "../../utils/apiUrl";
 import { readResponseJson } from "../../utils/httpJson";
 import { formatPremiumUntilTr, isUserPremium } from "../../utils/premiumDisplay";
+import { dashboardStats } from "../../utils/dashboardStats";
+import { readDailyGoal } from "../home/homeData";
+import { ActivityCard, LevelsCard } from "../dashboard/DashParts";
+import "../dashboard/dashboard.css";
 import "./profile.css";
 
 const BIO_MAX = 160;
@@ -150,9 +154,13 @@ function EditForm({ user, onCancel, onSaved, logout }) {
 }
 
 /** Kendi profilin: /profile/<kullanıcı adın>. */
-export default function ProfileView({ user, setUser, logout, setCurrentView, onLogin, speakWord }) {
+export default function ProfileView({ user, setUser, logout, setCurrentView, onLogin, speakWord, practiceHistory, words, onLevelSelect }) {
   const [editing, setEditing] = useState(false);
   const summary = useMemo(() => profileSummary(user), [user]);
+  const activity = useMemo(
+    () => dashboardStats({ history: practiceHistory, words, goal: readDailyGoal() }),
+    [practiceHistory, words]
+  );
 
   if (!user) {
     return (
@@ -200,6 +208,12 @@ export default function ProfileView({ user, setUser, logout, setCurrentView, onL
         ) : null}
         <StatTiles summary={summary} />
         <ProgressCard summary={summary} own />
+        {activity.hasData ? (
+          <>
+            <ActivityCard s={activity} compact />
+            <LevelsCard s={activity} onLevel={onLevelSelect} />
+          </>
+        ) : null}
         <BadgesCard summary={summary} own />
       </div>
 
