@@ -1,5 +1,17 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import Icon from "./Icon";
+import AdminOverview from "./admin/AdminOverview";
 import "./AdminPanel.css";
+import "./admin/admin.css";
+
+const ADMIN_TABS = [
+  { id: "overview", label: "Genel bakış", short: "Özet", icon: "chart" },
+  { id: "users", label: "Kullanıcılar", short: "Kullanıcı", icon: "users" },
+  { id: "words", label: "Kelimeler", short: "Kelime", icon: "book" },
+  { id: "classes", label: "Sınıflar", short: "Sınıf", icon: "school" },
+  { id: "system", label: "Sistem ve AI", short: "Sistem", icon: "shield" },
+];
+const TAB_KEY = "wb_admin_tab";
 
 const STORAGE_TOKEN_KEY = "wb_admin_token";
 
@@ -109,6 +121,20 @@ export default function AdminPanel({ setCurrentView }) {
   const [editClassroom, setEditClassroom] = useState(null);
   const [editClassForm, setEditClassForm] = useState({});
 
+  const [tab, setTabState] = useState(() => {
+    const t = sessionStorage.getItem(TAB_KEY);
+    return ADMIN_TABS.some((x) => x.id === t) ? t : "overview";
+  });
+  const setTab = (t) => {
+    setTabState(t);
+    sessionStorage.setItem(TAB_KEY, t);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const loadAfterLogin = useRef(false);
+  const [insights, setInsights] = useState(null);
+  const [insightsDays, setInsightsDays] = useState(30);
+  const [insightsErr, setInsightsErr] = useState("");
+
   const h = useMemo(
     () => ({
       "Content-Type": "application/json",
@@ -198,6 +224,41 @@ export default function AdminPanel({ setCurrentView }) {
       setLoading(false);
     }
   }, [token, h]);
+
+  // Girişten sonra yeni token ile bir kez yükle (eskiden boş token ile istek gidiyordu)
+  useEffect(() => {
+    if (!loadAfterLogin.current || !token) return;
+    loadAfterLogin.current = false;
+    loadAll();
+  }, [token, loadAll]);
+
+  // Bilgi mesajları birkaç saniye sonra kaybolur (hatalar kalır)
+  useEffect(() => {
+    if (!msg) return undefined;
+    const t = setTimeout(() => setMsg(""), 4000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  const loadInsights = useCallback(async () => {
+    if (!token) return;
+    try {
+      const r = await fetch(`/api/admin/insights?days=${insightsDays}`, { headers: h });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) {
+        setInsightsErr(data.error || `HTTP ${r.status}`);
+        return;
+      }
+      setInsightsErr("");
+      setInsights(data);
+    } catch (e) {
+      setInsightsErr(e.message || "İstek başarısız");
+    }
+  }, [token, h, insightsDays]);
+
+  useEffect(() => {
+    if (!isAuthed || !token) return;
+    loadInsights();
+  }, [isAuthed, token, loadInsights]);
 
   useEffect(() => {
     const t = sessionStorage.getItem(STORAGE_TOKEN_KEY);
@@ -524,7 +585,7 @@ export default function AdminPanel({ setCurrentView }) {
       localStorage.setItem("wb_admin_user", username);
       setPassword("");
       setMsg("Giriş başarılı.");
-      setTimeout(() => loadAll(), 50);
+      loadAfterLogin.current = true;
     } catch (e2) {
       setErr(e2.message);
       setIsAuthed(false);
@@ -545,6 +606,7 @@ export default function AdminPanel({ setCurrentView }) {
     setUsersMeta(null);
     setUsersList([]);
     setUsersTotal(0);
+    setInsights(null);
     setMsg("Çıkış yapıldı.");
   };
 
@@ -710,57 +772,102 @@ export default function AdminPanel({ setCurrentView }) {
     }
   };
 
+  const refreshAll = () => {
+    loadAll();
+    loadInsights();
+    loadUsers();
+  };
+  const tabCount = {
+    users: usersMeta?.total,
+    words: summary?.wordCount,
+    classes: classrooms.length || null,
+    system: summary?.recentErrors?.length || null,
+  };
+
   return (
-    <div className="admin-panel">
-      <div className="admin-hero">
-        <div className="admin-hero__text">
-          <p className="admin-hero__eyebrow">WordBoost</p>
-          <h2 className="admin-hero__title">Yönetim paneli</h2>
-          <p className="admin-hero__sub">Kullanıcılar, premium, kelime verisi ve sunucu özeti</p>
+    <div className={`admin-panel admin-v2 ${isAuthed ? "is-authed" : ""}`}>
+      <header className="adm-top">
+        <div className="adm-top-title">
+          <span className="adm-eyebrow">WordBoost</span>
+          <h1>Yönetim paneli</h1>
         </div>
-        <button type="button" className="admin-back" onClick={() => setCurrentView("practice")}>
-          ← Uygulamaya dön
-        </button>
-      </div>
+        <div className="adm-top-actions">
+          {isAuthed ? (
+            <>
+              <span className="adm-session"><i aria-hidden="true" /> Oturum açık</span>
+              <button type="button" className="adm-btn" onClick={refreshAll} disabled={loading}>
+                <Icon name="repeat" size={16} /> {loading ? "Yükleniyor…" : "Yenile"}
+              </button>
+              <button type="button" className="adm-btn adm-btn--ghost" onClick={logout}>
+                <Icon name="logout" size={16} /> Çıkış
+              </button>
+            </>
+          ) : null}
+          <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setCurrentView("practice")}>
+            <Icon name="chevronLeft" size={16} /> Siteye dön
+          </button>
+        </div>
+      </header>
 
       {!isAuthed && (
-        <form className="admin-login-card" onSubmit={login}>
-          <h3>Admin Girişi</h3>
-          <p className="admin-hint">Bu alan gizli yönetim erişimi içindir.</p>
-          <input
-            className="admin-input-wide"
-            placeholder="Kullanıcı adı"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-          />
-          <input
-            className="admin-input-wide"
-            type="password"
-            placeholder="Şifre"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-          <button type="submit" disabled={loading}>{loading ? "Giriş yapılıyor..." : "Giriş Yap"}</button>
+        <form className="adm-login" onSubmit={login}>
+          <span className="adm-login-icon"><Icon name="shield" size={22} /></span>
+          <h2>Yönetici girişi</h2>
+          <p>Bu alan yalnızca site yöneticisi içindir.</p>
+          <label>
+            <span>Kullanıcı adı</span>
+            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
+          </label>
+          <label>
+            <span>Şifre</span>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </label>
+          <button type="submit" className="adm-btn adm-btn--primary" disabled={loading}>
+            {loading ? "Giriş yapılıyor…" : "Giriş yap"}
+          </button>
         </form>
       )}
 
       {isAuthed && (
-        <div className="admin-key-row">
-          <div className="admin-session-ok">✅ Oturum açık</div>
-          <button type="button" onClick={loadAll} disabled={loading}>
-            {loading ? "Yükleniyor…" : "Yenile"}
-          </button>
-          <button type="button" className="admin-logout-btn" onClick={logout}>
-            Çıkış Yap
-          </button>
-        </div>
+        <nav className="adm-tabs" role="tablist" aria-label="Yönetim bölümleri">
+          {ADMIN_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`adm-tab ${tab === t.id ? "is-on" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              <Icon name={t.icon} size={16} />
+              <span className="adm-tab-long">{t.label}</span>
+              <span className="adm-tab-short" aria-hidden="true">{t.short}</span>
+              {tabCount[t.id] ? <em className={t.id === "system" ? "is-warn" : ""}>{Number(tabCount[t.id]).toLocaleString("tr-TR")}</em> : null}
+            </button>
+          ))}
+        </nav>
       )}
 
-      {err && <div className="admin-error">{err}</div>}
-      {msg && <div className="admin-msg">{msg}</div>}
+      {err && <div className="admin-error" role="alert">{err}</div>}
+      {msg && <div className="admin-msg" role="status">{msg}</div>}
 
+      {isAuthed && tab === "overview" && (
+        <AdminOverview
+          insights={insights}
+          insightsDays={insightsDays}
+          onDays={setInsightsDays}
+          insightsError={insightsErr}
+          summary={summary}
+          usersMeta={usersMeta}
+          levels={levels}
+          activity={activity}
+          wordQuality={wordQuality}
+          aiProviders={aiProviders}
+          goTab={setTab}
+        />
+      )}
+
+      {isAuthed && tab === "system" && (<>
       {isAuthed && summary && (
         <section className="admin-section">
           <h3>Özet</h3>
@@ -913,6 +1020,9 @@ export default function AdminPanel({ setCurrentView }) {
         </section>
       )}
 
+      </>)}
+
+      {isAuthed && tab === "users" && (<>
       {isAuthed && usersMeta && (
         <section className="admin-section admin-section--premium-overview">
           <h3>Kullanıcı &amp; premium özeti</h3>
@@ -1338,6 +1448,70 @@ export default function AdminPanel({ setCurrentView }) {
         </div>
       )}
 
+      {isAuthed && activity && (
+        <section className="admin-section">
+          <h3>Aktif kullanıcılar (son {activity.days} gün)</h3>
+          <ul className="admin-stats">
+            <li>Aktif kullanıcı sayısı: <strong>{activity.activeCount}</strong></li>
+          </ul>
+          <div className="admin-two-col">
+            <div>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Kullanıcı</th>
+                      <th>Streak</th>
+                      <th>Son çalışma</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(activity.activeUsers || []).map((u) => (
+                      <tr key={u._id || u.username}>
+                        <td>{u.username || u.nickname}</td>
+                        <td>{u.streak}</td>
+                        <td>{u.lastStudyDate ? new Date(u.lastStudyDate).toLocaleDateString() : "-"}</td>
+                      </tr>
+                    ))}
+                    {(activity.activeUsers || []).length === 0 && (
+                      <tr>
+                        <td colSpan={3}>Aktif kullanıcı yok</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <div className="admin-small" style={{ marginBottom: "0.6rem" }}>
+                Streak dağılımı
+              </div>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Streak</th>
+                      <th>Kişi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(activity.streakBuckets || []).map((b, idx) => (
+                      <tr key={String(b.streak) + idx}>
+                        <td>{b.streak}</td>
+                        <td>{b.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      </>)}
+
+      {isAuthed && tab === "classes" && (<>
       {isAuthed && (
         <section className="admin-section admin-section--classrooms">
           <h3>Kurumsal sınıf yönetimi</h3>
@@ -1597,191 +1771,9 @@ export default function AdminPanel({ setCurrentView }) {
         </div>
       )}
 
-      {isAuthed && difficulty && difficulty.items && (
-        <section className="admin-section">
-          <h3>En çok “bilinmiyor” işaretlenen kelimeler</h3>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Kelime</th>
-                  <th>Bilinmiyor</th>
-                  <th>Bildim</th>
-                </tr>
-              </thead>
-              <tbody>
-                {difficulty.items.map((row) => (
-                  <tr key={row.termNorm || row._id}>
-                    <td>{row.term}</td>
-                    <td>{row.unknownCount}</td>
-                    <td>{row.knownCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      </>)}
 
-      {isAuthed && levels && levels.items && (
-        <section className="admin-section">
-          <h3>Seviyelere göre kelime dağılımı</h3>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Seviye</th>
-                  <th>Kelime sayısı</th>
-                </tr>
-              </thead>
-              <tbody>
-                {levels.items.map((row) => (
-                  <tr key={row.level}>
-                    <td>{row.level}</td>
-                    <td>{row.count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {isAuthed && activity && (
-        <section className="admin-section">
-          <h3>Aktif kullanıcılar (son {activity.days} gün)</h3>
-          <ul className="admin-stats">
-            <li>Aktif kullanıcı sayısı: <strong>{activity.activeCount}</strong></li>
-          </ul>
-          <div className="admin-two-col">
-            <div>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Kullanıcı</th>
-                      <th>Streak</th>
-                      <th>Son çalışma</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(activity.activeUsers || []).map((u) => (
-                      <tr key={u._id || u.username}>
-                        <td>{u.username || u.nickname}</td>
-                        <td>{u.streak}</td>
-                        <td>{u.lastStudyDate ? new Date(u.lastStudyDate).toLocaleDateString() : "-"}</td>
-                      </tr>
-                    ))}
-                    {(activity.activeUsers || []).length === 0 && (
-                      <tr>
-                        <td colSpan={3}>Aktif kullanıcı yok</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div>
-              <div className="admin-small" style={{ marginBottom: "0.6rem" }}>
-                Streak dağılımı
-              </div>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Streak</th>
-                      <th>Kişi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(activity.streakBuckets || []).map((b, idx) => (
-                      <tr key={String(b.streak) + idx}>
-                        <td>{b.streak}</td>
-                        <td>{b.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {isAuthed && wordQuality && (
-        <section className="admin-section">
-          <h3>Kelime zorluk / başarı özeti</h3>
-          <ul className="admin-stats">
-            <li>Genel başarı oranı: <strong>{(wordQuality.successRate * 100).toFixed(1)}%</strong></li>
-            <li>Toplam bilinen sayısı: <strong>{wordQuality.totals?.sumKnown ?? 0}</strong></li>
-            <li>Toplam bilinmeyen sayısı: <strong>{wordQuality.totals?.sumUnknown ?? 0}</strong></li>
-            <li>WordStat kaydı: <strong>{wordQuality.totals?.wordStatDocuments ?? 0}</strong></li>
-          </ul>
-          <div className="admin-two-col">
-            <div>
-              <h4 style={{ marginTop: 0, color: "#ff7b4a" }}>En zor kelimeler</h4>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Kelime</th>
-                      <th>Bilinmeyen</th>
-                      <th>Bilinen</th>
-                      <th>Oran</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(wordQuality.hardest || []).map((row) => (
-                      <tr key={row.termNorm || row.term}>
-                        <td>{row.term}</td>
-                        <td>{row.unknownCount}</td>
-                        <td>{row.knownCount}</td>
-                        <td>{(row.unknownRatio * 100).toFixed(1)}%</td>
-                      </tr>
-                    ))}
-                    {(wordQuality.hardest || []).length === 0 && (
-                      <tr>
-                        <td colSpan={4}>Veri yok</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div>
-              <h4 style={{ marginTop: 0, color: "#7bf0aa" }}>En kolay kelimeler</h4>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Kelime</th>
-                      <th>Bilinen</th>
-                      <th>Bilinmeyen</th>
-                      <th>Oran</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(wordQuality.easiest || []).map((row) => (
-                      <tr key={row.termNorm || row.term}>
-                        <td>{row.term}</td>
-                        <td>{row.knownCount}</td>
-                        <td>{row.unknownCount}</td>
-                        <td>{(row.knownRatio * 100).toFixed(1)}%</td>
-                      </tr>
-                    ))}
-                    {(wordQuality.easiest || []).length === 0 && (
-                      <tr>
-                        <td colSpan={4}>Veri yok</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
+      {isAuthed && tab === "words" && (<>
       {isAuthed && <section className="admin-section">
         <h3>Tek kelime ekle</h3>
         <form className="admin-form" onSubmit={addWord}>
@@ -2006,6 +1998,131 @@ export default function AdminPanel({ setCurrentView }) {
           </div>
         </div>
       )}
+      {isAuthed && difficulty && difficulty.items && (
+        <section className="admin-section">
+          <h3>En çok “bilinmiyor” işaretlenen kelimeler</h3>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Kelime</th>
+                  <th>Bilinmiyor</th>
+                  <th>Bildim</th>
+                </tr>
+              </thead>
+              <tbody>
+                {difficulty.items.map((row) => (
+                  <tr key={row.termNorm || row._id}>
+                    <td>{row.term}</td>
+                    <td>{row.unknownCount}</td>
+                    <td>{row.knownCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {isAuthed && levels && levels.items && (
+        <section className="admin-section">
+          <h3>Seviyelere göre kelime dağılımı</h3>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Seviye</th>
+                  <th>Kelime sayısı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {levels.items.map((row) => (
+                  <tr key={row.level}>
+                    <td>{row.level}</td>
+                    <td>{row.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {isAuthed && wordQuality && (
+        <section className="admin-section">
+          <h3>Kelime zorluk / başarı özeti</h3>
+          <ul className="admin-stats">
+            <li>Genel başarı oranı: <strong>{(wordQuality.successRate * 100).toFixed(1)}%</strong></li>
+            <li>Toplam bilinen sayısı: <strong>{wordQuality.totals?.sumKnown ?? 0}</strong></li>
+            <li>Toplam bilinmeyen sayısı: <strong>{wordQuality.totals?.sumUnknown ?? 0}</strong></li>
+            <li>WordStat kaydı: <strong>{wordQuality.totals?.wordStatDocuments ?? 0}</strong></li>
+          </ul>
+          <div className="admin-two-col">
+            <div>
+              <h4 style={{ marginTop: 0, color: "#ff7b4a" }}>En zor kelimeler</h4>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Kelime</th>
+                      <th>Bilinmeyen</th>
+                      <th>Bilinen</th>
+                      <th>Oran</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(wordQuality.hardest || []).map((row) => (
+                      <tr key={row.termNorm || row.term}>
+                        <td>{row.term}</td>
+                        <td>{row.unknownCount}</td>
+                        <td>{row.knownCount}</td>
+                        <td>{(row.unknownRatio * 100).toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                    {(wordQuality.hardest || []).length === 0 && (
+                      <tr>
+                        <td colSpan={4}>Veri yok</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h4 style={{ marginTop: 0, color: "#7bf0aa" }}>En kolay kelimeler</h4>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Kelime</th>
+                      <th>Bilinen</th>
+                      <th>Bilinmeyen</th>
+                      <th>Oran</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(wordQuality.easiest || []).map((row) => (
+                      <tr key={row.termNorm || row.term}>
+                        <td>{row.term}</td>
+                        <td>{row.knownCount}</td>
+                        <td>{row.unknownCount}</td>
+                        <td>{(row.knownRatio * 100).toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                    {(wordQuality.easiest || []).length === 0 && (
+                      <tr>
+                        <td colSpan={4}>Veri yok</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      </>)}
     </div>
   );
 }
