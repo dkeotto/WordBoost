@@ -13,6 +13,8 @@ function shouldTryNextProvider(err) {
   const s = err?.status ?? err?.statusCode;
   if (s === 401 || s === 403) return true;
   if (typeof s === "number" && s >= 500 && s < 600) return true;
+  // Model adı yanlış veya kaldırılmışsa (404) sıradaki sağlayıcı denenir.
+  if (s === 404) return true;
   const raw = String(err?.message || "");
   const low = raw.toLowerCase();
   if (low.includes("invalid_api_key") || low.includes("invalid api key")) return true;
@@ -25,8 +27,8 @@ function shouldTryNextProvider(err) {
  * @param {{ primary: 'groq' | 'ai_gateway' }} opts
  */
 function createFailoverAiProvider(legs, opts = {}) {
-  const primary = opts.primary === "ai_gateway" ? "ai_gateway" : "groq";
   const list = Array.isArray(legs) ? legs.filter((x) => x && x.client && x.model) : [];
+  const primary = list.some((l) => l.id === opts.primary) ? opts.primary : "groq";
   if (list.length < 2) {
     throw new Error("failoverAiProvider: en az iki sağlayıcı gerekli");
   }
