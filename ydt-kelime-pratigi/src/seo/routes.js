@@ -285,6 +285,23 @@ export function wotdSitemapEntries(todayKey) {
   return publishedEntries(todayKey).map((e) => wotdRoute(e.term));
 }
 
+const PROFILE_BASE = "/profile";
+
+/** Bir kullanıcının profil adresi: /profile/<kullanıcı adı> (adres içinde güvenli kodlanır). */
+function profilePath(username) {
+  return `${PROFILE_BASE}/${encodeURIComponent(username)}`;
+}
+
+/** Profil sayfaları kişiye özeldir: arama motorlarına kapalı, site haritasında yok. */
+function profileSeo(username) {
+  return {
+    path: profilePath(username),
+    title: `@${username} — WordBoost profili`,
+    description: `@${username} kullanıcısının WordBoost profili: seri, rozetler ve kelime ilerlemesi.`,
+    index: false,
+  };
+}
+
 export function routeKey(view, sub) {
   if (view === "site-info" && sub && sub !== "features" && SITE_INFO_TABS.includes(sub)) return sub;
   if (view === "word-list" && sub && WORD_LEVELS.includes(sub)) return `words-${sub.toLowerCase()}`;
@@ -293,6 +310,7 @@ export function routeKey(view, sub) {
 
 export function seoForView(view, sub) {
   if (view === "word-of-the-day" && sub) return wotdRoute(sub) || SEO_ROUTES["word-of-the-day"];
+  if ((view === "profile" || view === "public-profile") && sub) return profileSeo(sub);
   return SEO_ROUTES[routeKey(view, sub)] || DEFAULT_SEO;
 }
 
@@ -302,6 +320,7 @@ export function pathForView(view, sub) {
     const r = wotdRoute(sub);
     if (r) return r.path;
   }
+  if ((view === "profile" || view === "public-profile") && sub) return profilePath(sub);
   const route = SEO_ROUTES[routeKey(view, sub)];
   return route ? route.path : null;
 }
@@ -312,6 +331,15 @@ export function pathForView(view, sub) {
  */
 export function viewForPath(pathname) {
   let p = (pathname || "/").replace(/\/+$/, "") || "/";
+  // Profil: kullanıcı adının harfleri korunur (küçültülmez)
+  const prof = /^\/profile\/([^/]+)$/i.exec(p);
+  if (prof) {
+    try {
+      const profileUsername = decodeURIComponent(prof[1]);
+      if (profileUsername.trim()) return { view: "public-profile", siteInfoTab: null, wordLevel: null, profileUsername, known: true };
+    } catch { /* bozuk kodlama: kendi profil sayfasına düşer */ }
+    return { view: "profile", siteInfoTab: null, wordLevel: null, known: true };
+  }
   p = p.toLowerCase();
   p = PATH_ALIASES[p] || p;
   if (p.startsWith(`${WOTD_BASE}/`)) {

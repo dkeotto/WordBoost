@@ -1,11 +1,10 @@
-import { useState, useEffect, useMemo, useRef, lazy, Suspense, Component } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense, Component } from "react";
 import LoginModal from "./components/LoginModal";
 const AdminPanel = lazy(() => import("./components/AdminPanel"));
 import Navbar from "./components/Navbar";
 import Flashcard from "./components/Flashcard";
 import StatsPanel from "./components/StatsPanel";
 import PracticeHome from "./components/home/PracticeHome";
-import AvatarBuilder from "./components/AvatarBuilder";
 import ConsentBanner from "./components/ConsentBanner";
 import PricingModal from "./components/PricingModal";
 import StartupScreen from "./components/StartupScreen";
@@ -23,11 +22,13 @@ const SiteInfoPage = lazy(() => import("./components/SiteInfoPage"));
 const DrawRevealGame = lazy(() => import("./components/DrawRevealGame"));
 const SpeakingView = lazy(() => import("./components/SpeakingView"));
 const WordOfTheDayView = lazy(() => import("./components/WordOfTheDayView"));
+const ProfileView = lazy(() => import("./components/profile/ProfileView"));
+const PublicProfileView = lazy(() => import("./components/profile/PublicProfileView"));
 import AdSlot from "./components/AdSlot";
 import { sanitizeWordList } from "./utils/wordQuality";
 import { readResponseJson } from "./utils/httpJson";
 import { apiUrl } from "./utils/apiUrl";
-import { formatPremiumUntilTr, isUserPremium } from "./utils/premiumDisplay";
+import { isUserPremium } from "./utils/premiumDisplay";
 import { buildSynonymQuestionPool, buildPhrasalQuestionPool } from "./utils/questionGenerators";
 import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
@@ -532,490 +533,7 @@ const WrongWordsView = ({ wrongWords }) => (
     </div>
 );
 
-const ProfileView = ({ user, setUser, logout }) => {
-    // URL'den stili çıkar (varsa)
-    const getStyleFromUrl = (url) => {
-      if (!url) return "adventurer";
-      if (url.includes("adventurer")) return "adventurer";
-      if (url.includes("notionists")) return "notionists";
-      if (url.includes("micah")) return "micah";
-      if (url.includes("lorelei")) return "lorelei";
-      if (url.includes("bottts")) return "bottts";
-      if (url.includes("avataaars")) return "avataaars";
-      return "adventurer";
-    };
-
-    const [showAvatarBuilder, setShowAvatarBuilder] = useState(false);
-    const [isEditing, setIsEditing] = useState(false);
-    const [selectedBadge, setSelectedBadge] = useState(null); // Rozet detayı için
-    const [editForm, setEditForm] = useState({
-      nickname: user.nickname || user.username,
-      username: user.username, // Username eklendi
-      bio: user.bio || "",
-      avatar: user.avatar || "👤",
-      avatarStyle: getStyleFromUrl(user.avatar) 
-    });
-
-    const handleDeleteAccount = async () => {
-      if (!confirm("Hesabını kalıcı olarak silmek istediğine emin misin? Bu işlem geri alınamaz!")) return;
-      
-      try {
-        const res = await fetch(apiUrl('/api/profile'), {
-          method: 'DELETE',
-          headers: { 'Authorization': user.token }
-        });
-        
-        if (res.ok) {
-          logout();
-        } else {
-          alert("Silme işlemi başarısız oldu.");
-        }
-      } catch (err) {
-        console.error(err);
-        alert("Hata oluştu.");
-      }
-    };
-
-    const handleSave = () => {
-      // Token Check
-      if (!user || !user.token) {
-        alert("Oturum süresi dolmuş veya geçersiz. Lütfen çıkış yapıp tekrar giriş yapın.");
-        return;
-      }
-
-      fetch(apiUrl('/api/profile/update'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': user.token
-        },
-        body: JSON.stringify({
-          nickname: editForm.nickname,
-          username: editForm.username, // Username gönder
-          bio: editForm.bio,
-          avatar: editForm.avatar
-        })
-      })
-      .then(async (res) => {
-        const data = await readResponseJson(res);
-        if (data.success) {
-          const updatedUser = { ...user, ...data.user, token: user.token };
-          setUser(updatedUser);
-          localStorage.setItem("wb_user", JSON.stringify(updatedUser));
-          setIsEditing(false);
-        } else {
-          if (data.error && (data.error.includes("Token") || data.error.includes("auth"))) {
-             alert("Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.");
-             logout();
-          } else {
-             alert("Kaydetme başarısız: " + (data.error || "Bilinmeyen hata"));
-          }
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        alert(err?.message || "Bağlantı hatası!");
-      });
-    };
-
-    const handleFileChange = (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        if (file.size > 5 * 1024 * 1024) {
-          alert("Dosya boyutu çok büyük (Max 5MB)");
-          return;
-        }
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setEditForm(prev => ({
-            ...prev,
-            avatar: reader.result,
-            avatarStyle: "custom"
-          }));
-        };
-        reader.readAsDataURL(file);
-      }
-    };
-
-    return (
-      <div className="profile-view">
-        <div className={`profile-header ${isEditing ? 'editing' : ''}`}>
-          <div className="profile-avatar-container">
-            <div style={{position: 'relative', display: 'inline-block'}}>
-              <img 
-                src={isEditing ? editForm.avatar : user.avatar} 
-                alt="Avatar" 
-                className="profile-avatar-img"
-                onError={(e) => e.target.src = `https://api.dicebear.com/7.x/adventurer/svg?seed=${user.username}&backgroundColor=b6e3f4,c0aede,d1d4f9`}
-              />
-              {isEditing && (
-                <button 
-                  className="edit-avatar-btn"
-                  onClick={() => setShowAvatarBuilder(true)}
-                  style={{
-                    position: 'absolute',
-                    bottom: '0',
-                    right: '0',
-                    background: '#ff9f1c',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 2px 5px rgba(0,0,0,0.3)'
-                  }}
-                >
-                  ✏️
-                </button>
-              )}
-            </div>
-            
-            {showAvatarBuilder && (
-              <AvatarBuilder 
-                initialSeed={user.username} 
-                setEditForm={setEditForm} 
-                handleFileChange={handleFileChange}
-                onClose={() => setShowAvatarBuilder(false)}
-              />
-            )}
-          </div>
-          
-          <div className="profile-info">
-            <div className="profile-header-top">
-              <div className="profile-header-main">
-                {isEditing ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
-                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: "0.8rem", color: "#888" }}>Takma Ad</label>
-                        <input
-                          value={editForm.nickname}
-                          onChange={(e) => setEditForm({ ...editForm, nickname: e.target.value })}
-                          placeholder="Takma Ad"
-                          style={{ width: "100%" }}
-                        />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: "0.8rem", color: "#888" }}>Kullanıcı Adı (@)</label>
-                        <input
-                          value={editForm.username}
-                          onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                          placeholder="Kullanıcı Adı"
-                          style={{ width: "100%" }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <h2>
-                      {user.nickname} <span className="username">(@{user.username})</span>
-                    </h2>
-                    {isUserPremium(user) ? (
-                      <div className="profile-premium-row">
-                        <span className="profile-premium-badge" title="WordBoost Premium üyeliği aktif">
-                          Premium
-                        </span>
-                        <span className="profile-premium-label">WordBoost Premium üyesi</span>
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", marginLeft: "auto" }}>
-                {isEditing && (
-                  <button className="delete-btn" onClick={handleDeleteAccount} title="Hesabı Sil">
-                    🗑️
-                  </button>
-                )}
-                <button className="edit-btn" onClick={() => isEditing ? handleSave() : setIsEditing(true)}>
-                  {isEditing ? "💾 Kaydet" : "✏️ Düzenle"}
-                </button>
-              </div>
-            </div>
-            
-            {isEditing ? (
-              <div style={{marginTop: '10px'}}>
-                <label style={{fontSize: '0.8rem', color: '#888', marginBottom: '5px', display:'block'}}>Biyografi</label>
-                <textarea 
-                  value={editForm.bio} 
-                  onChange={e => setEditForm({...editForm, bio: e.target.value})}
-                  placeholder="Hakkında bir şeyler yaz..."
-                  style={{width: '100%', minHeight: '100px'}}
-                />
-              </div>
-            ) : (
-              <>
-                <p className="bio">{user.bio || "Henüz biyografi eklenmemiş."}</p>
-                {isUserPremium(user) && user.premiumUntil ? (
-                  <p className="profile-premium-expiry">
-                    Üyelik bitişi:{" "}
-                    <strong>{formatPremiumUntilTr(user.premiumUntil)}</strong>
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="profile-stats">
-          <div className="p-stat">
-            <span className="icon">🔥</span>
-            <span className="value">{user.streak || 0}</span>
-            <span className="label">Günlük Seri</span>
-          </div>
-          <div className="p-stat">
-            <span className="icon">📚</span>
-            <span className="value">{user.stats?.studied || 0}</span>
-            <span className="label">Çalışılan</span>
-          </div>
-          <div className="p-stat">
-            <span className="icon">🧠</span>
-            <span className="value">{user.stats?.known || 0}</span>
-            <span className="label">Bilinen</span>
-          </div>
-        </div>
-
-        <div className="badges-section">
-          <h3>🏅 Rozetlerim</h3>
-          <div className="badges-grid">
-            {user.badges && user.badges.length > 0 ? (
-              user.badges.map(badgeId => {
-                const badgeInfo = BADGES[badgeId] || { icon: '🏆', name: badgeId, desc: '' };
-                return (
-                  <div 
-                    key={badgeId} 
-                    className="badge-item clickable"
-                    onClick={() => setSelectedBadge(badgeInfo)}
-                  >
-                    <div className="badge-icon">{badgeInfo.icon}</div>
-                    <span>{badgeInfo.name}</span>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="no-badges">Henüz rozet kazanmadın. Çalışmaya başla!</p>
-            )}
-          </div>
-        </div>
-
-        {selectedBadge && (
-          <div className="badge-modal-overlay" onClick={() => setSelectedBadge(null)}>
-            <div className="badge-modal" onClick={e => e.stopPropagation()}>
-              <div className="badge-modal-icon">{selectedBadge.icon}</div>
-              <h3>{selectedBadge.name}</h3>
-              <p>{selectedBadge.desc}</p>
-              <button onClick={() => setSelectedBadge(null)}>Kapat</button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-};
-
-const PublicProfileView = ({ selectedUser, setCurrentView }) => {
-    const [selectedBadge, setSelectedBadge] = useState(null);
-
-    if (!selectedUser) return <div className="loading">Kullanıcı bulunamadı</div>;
-    const studied = selectedUser.stats?.studied || 0;
-    const known = selectedUser.stats?.known || 0;
-    const unknown = selectedUser.stats?.unknown || 0;
-    const successRate = studied > 0 ? Math.round((known / studied) * 100) : 0;
-    const nowMs = new Date().getTime();
-    const joinedDays = selectedUser.createdAt
-      ? Math.max(1, Math.floor((nowMs - new Date(selectedUser.createdAt).getTime()) / 86400000))
-      : 0;
-    const consistencyScore = Math.min(100, (selectedUser.streak || 0) * 4);
-    const baseProgress = Math.min(100, Math.round((known * 0.6 + (selectedUser.streak || 0) * 2 + successRate) / 2));
-    const levelEstimate = {
-      A1: Math.max(5, 28 - Math.round(baseProgress * 0.12)),
-      A2: Math.max(8, 24 - Math.round(baseProgress * 0.09)),
-      B1: Math.max(12, 22 - Math.round(baseProgress * 0.05)),
-      B2: Math.max(10, 12 + Math.round(baseProgress * 0.05)),
-      C1: Math.max(8, 8 + Math.round(baseProgress * 0.08)),
-      C2: Math.max(5, 6 + Math.round(baseProgress * 0.1)),
-    };
-    const levelTotal = Object.values(levelEstimate).reduce((acc, n) => acc + n, 0) || 1;
-    const levelPercent = Object.fromEntries(
-      Object.entries(levelEstimate).map(([lv, val]) => [lv, Math.round((val / levelTotal) * 100)])
-    );
-    const donutGradient = `conic-gradient(
-      #4caf50 0% ${levelPercent.A1}%,
-      #8bc34a ${levelPercent.A1}% ${levelPercent.A1 + levelPercent.A2}%,
-      #ffeb3b ${levelPercent.A1 + levelPercent.A2}% ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1}%,
-      #ff9800 ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1}% ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1 + levelPercent.B2}%,
-      #ff5722 ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1 + levelPercent.B2}% ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1 + levelPercent.B2 + levelPercent.C1}%,
-      #9c27b0 ${levelPercent.A1 + levelPercent.A2 + levelPercent.B1 + levelPercent.B2 + levelPercent.C1}% 100%
-    )`;
-
-    return (
-      <div className="profile-view">
-        <button className="back-btn" onClick={() => setCurrentView('leaderboard')}>← Geri Dön</button>
-        
-        <div className="profile-header">
-          <div className="profile-avatar-container">
-            <img 
-              src={selectedUser.avatar} 
-              alt="Avatar" 
-              className="profile-avatar-img"
-              onError={(e) => e.target.src = `https://api.dicebear.com/7.x/adventurer/svg?seed=${selectedUser.username}`}
-            />
-          </div>
-          
-          <div className="profile-info">
-            <div className="profile-header-main">
-              <div className="profile-public-title-row">
-                <h2>
-                  {selectedUser.nickname} <span className="username">(@{selectedUser.username})</span>
-                </h2>
-                {selectedUser.isPremium ? (
-                  <span className="profile-premium-badge" title="WordBoost Premium üyesi">
-                    Premium
-                  </span>
-                ) : null}
-              </div>
-              {selectedUser.isPremium ? (
-                <p className="profile-premium-label profile-premium-label--public">WordBoost Premium üyesi</p>
-              ) : null}
-            </div>
-            <p className="bio">{selectedUser.bio || "Henüz biyografi eklenmemiş."}</p>
-            <p className="join-date">Katılım: {new Date(selectedUser.createdAt).toLocaleDateString("tr-TR")}</p>
-          </div>
-        </div>
-
-        <div className="profile-stats">
-          <div className="p-stat">
-            <span className="icon">🔥</span>
-            <span className="value">{selectedUser.streak || 0}</span>
-            <span className="label">Günlük Seri</span>
-          </div>
-          <div className="p-stat">
-            <span className="icon">📚</span>
-            <span className="value">{selectedUser.stats?.studied || 0}</span>
-            <span className="label">Çalışılan</span>
-          </div>
-          <div className="p-stat">
-            <span className="icon">🧠</span>
-            <span className="value">{selectedUser.stats?.known || 0}</span>
-            <span className="label">Bilinen</span>
-          </div>
-        </div>
-
-        <div className="badges-section">
-          <h3>🏅 Rozetler</h3>
-          <div className="badges-grid">
-            {selectedUser.badges && selectedUser.badges.length > 0 ? (
-              selectedUser.badges.map(badgeId => {
-                const badgeInfo = BADGES[badgeId] || { icon: '🏆', name: badgeId, desc: '' };
-                return (
-                  <div 
-                    key={badgeId} 
-                    className="badge-item clickable"
-                    onClick={() => setSelectedBadge(badgeInfo)}
-                  >
-                    <div className="badge-icon">{badgeInfo.icon}</div>
-                    <span>{badgeInfo.name}</span>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="no-badges">Henüz rozet kazanmamış.</p>
-            )}
-          </div>
-        </div>
-
-        <div className="public-dashboard">
-          <h3>📊 Genel İlerleme Özeti</h3>
-          <p className="public-dashboard-note">
-            Bu alan, profil sahibinin herkese açık performans özetidir.
-          </p>
-
-          <div className="public-dashboard-grid">
-            <div className="public-kpi">
-              <span>Başarı Oranı</span>
-              <strong>%{successRate}</strong>
-            </div>
-            <div className="public-kpi">
-              <span>Günlük Seri</span>
-              <strong>{selectedUser.streak || 0} gün</strong>
-            </div>
-            <div className="public-kpi">
-              <span>Toplam Çalışma</span>
-              <strong>{studied}</strong>
-            </div>
-            <div className="public-kpi">
-              <span>Katılım Süresi</span>
-              <strong>{joinedDays} gün</strong>
-            </div>
-          </div>
-
-          <div className="public-progress-bars">
-            <div className="public-progress-item">
-              <div className="label-row">
-                <span>Bilinen Kelime Oranı</span>
-                <span>%{successRate}</span>
-              </div>
-              <div className="bar-bg">
-                <div className="bar-fill known" style={{ width: `${successRate}%` }} />
-              </div>
-            </div>
-            <div className="public-progress-item">
-              <div className="label-row">
-                <span>Devamlılık Skoru</span>
-                <span>%{consistencyScore}</span>
-              </div>
-              <div className="bar-bg">
-                <div className="bar-fill streak" style={{ width: `${consistencyScore}%` }} />
-              </div>
-            </div>
-          </div>
-
-          <div className="public-mini-stats">
-            <span>✅ Bilinen: {known}</span>
-            <span>❌ Bilinmeyen: {unknown}</span>
-          </div>
-
-          <div className="public-level-estimate">
-            <h4>🎯 Tahmini Seviye Dağılımı</h4>
-            <div className="public-level-estimate-content">
-              <div className="level-donut" style={{ background: donutGradient }}>
-                <div className="donut-center">
-                  <strong>%{successRate}</strong>
-                  <span>Başarı</span>
-                </div>
-              </div>
-              <div className="level-legend">
-                {Object.entries(levelPercent).map(([lv, val]) => (
-                  <div key={lv} className="level-legend-item">
-                    <span className={`dot ${lv.toLowerCase()}`} />
-                    <span>{lv}</span>
-                    <strong>%{val}</strong>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {selectedBadge && (
-          <div className="badge-modal-overlay" onClick={() => setSelectedBadge(null)}>
-            <div className="badge-modal" onClick={e => e.stopPropagation()}>
-              <div className="badge-modal-icon">{selectedBadge.icon}</div>
-              <h3>{selectedBadge.name}</h3>
-              <p>{selectedBadge.desc}</p>
-              <button onClick={() => setSelectedBadge(null)}>Kapat</button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-};
-
-const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
+const LeaderboardView = ({ user, onOpenProfile }) => {
     const [leaders, setLeaders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
@@ -1052,42 +570,15 @@ const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
       }
     };
 
-    const openProfile = (targetUsername) => {
-      if (user && user.username === targetUsername) {
-        setCurrentView('profile');
-        return;
-      }
-
-      setLoading(true);
-      fetch(apiUrl(`/api/users/${encodeURIComponent(targetUsername)}`))
-        .then(async (res) => {
-          const data = await readResponseJson(res);
-          if (!res.ok) {
-            const detail =
-              data?.error ||
-              data?.detail ||
-              (typeof data === "string" ? data : null) ||
-              `HTTP ${res.status}`;
-            throw new Error(detail);
-          }
-          return data;
-        })
-        .then((data) => {
-          setSelectedUser(data);
-          setCurrentView("public-profile");
-          setLoading(false);
-        })
-        .catch((e) => {
-          const msg = e?.message || String(e);
-          const infraHint =
-            /HTTP\s*404|NOT_FOUND|JSON yerine metin/i.test(msg) || msg.includes("BACKEND_URL");
-          const hint = infraHint
-            ? "\n\nÇözüm: Vercel’de BACKEND_URL + (tercihen) VITE_SOCKET_URL = Railway kökü; yeniden deploy. Veya kullanıcı adı listede yoksa 404 normaldir."
-            : "";
-          alert(`Kullanıcı profili yüklenemedi: ${msg}${hint}`);
-          setLoading(false);
-        });
-    };
+    // Satırlar gerçek bağlantı: Ctrl/orta tıkla yeni sekmede açılır, normal tıkta sayfa yenilenmez
+    const profileLinkProps = (targetUsername) => ({
+      href: pathForView("public-profile", targetUsername),
+      onClick: (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpenProfile(targetUsername);
+      },
+    });
 
     if (loading) return <div className="loading-screen">Yükleniyor...</div>;
 
@@ -1107,7 +598,7 @@ const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
           {searchResults.length > 0 && (
             <div className="search-results-dropdown">
               {searchResults.map(u => (
-                <div key={u._id} className="search-result-item" onClick={() => openProfile(u.username)}>
+                <a key={u._id} className="search-result-item" {...profileLinkProps(u.username)}>
                   <img src={u.avatar} alt="av" className="mini-avatar" />
                   <span className="search-result-name">{u.nickname || u.username}</span>
                   {u.isPremium ? (
@@ -1115,7 +606,7 @@ const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
                       PRO
                     </span>
                   ) : null}
-                </div>
+                </a>
               ))}
             </div>
           )}
@@ -1136,11 +627,11 @@ const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
           )}
 
           {leaders.filter(u => u && u.username && u.username.trim().length > 0 && u.stats && typeof u.streak === 'number').map((u, idx) => (
-            <div 
-              key={u._id || idx} 
+            <a
+              key={u._id || idx}
               className={`lb-item ${user && user.username === u.username ? 'me' : ''}`}
-              onClick={() => openProfile(u.username)}
-              style={{cursor: 'pointer'}}
+              {...profileLinkProps(u.username)}
+              aria-label={`${idx + 1}. ${u.nickname || u.username} (@${u.username}) profilini aç`}
             >
               <span className="rank">{idx + 1}</span>
               <div className="user-col">
@@ -1164,7 +655,7 @@ const LeaderboardView = ({ user, setCurrentView, setSelectedUser }) => {
               </div>
               <span className="streak" style={{display: 'inline-block'}}>🔥 {u.streak || 0}</span>
               <span className="score" style={{display: 'inline-block'}}>⭐ {u.stats?.known || 0}</span>
-            </div>
+            </a>
           ))}
         </div>
       </div>
@@ -1676,13 +1167,47 @@ function App() {
   // Günün Kelimesi: /gunun-kelimesi/<kelime> adresinden gelen kelime (yoksa bugünün kelimesi)
   const [wotdSlug, setWotdSlug] = useState(() => viewForPath(window.location.pathname).wotdSlug || null);
   useEffect(() => { if (currentView !== "word-of-the-day") setWotdSlug(null); }, [currentView]);
+  // Profil: /profile/<kullanıcı adı> adresindeki kişi (kendi profilin değilse herkese açık profil)
+  const [profileUsername, setProfileUsername] = useState(() => viewForPath(window.location.pathname).profileUsername || null);
   // Adresi belirleyen alt seçim: bilgi sayfasında sekme, kelime listesinde seviye, Günün Kelimesi'nde kelime
   const routeSub =
     currentView === "site-info" ? siteInfoTab
       : currentView === "word-list" ? selectedLevel
         : currentView === "word-of-the-day" ? wotdSlug
-          : null;
+          : currentView === "profile" ? user?.username || null
+            : currentView === "public-profile" ? profileUsername
+              : null;
   useEffect(() => { applySeo(currentView, routeSub); }, [currentView, routeSub]);
+
+  const isSelf = useCallback(
+    (name) => !!(user?.username && name && user.username.toLocaleLowerCase("tr-TR") === name.toLocaleLowerCase("tr-TR")),
+    [user?.username]
+  );
+  // Liderlik tablosu / arama: kişinin profil adresine git
+  const openProfile = useCallback((name) => {
+    if (!name) return;
+    if (isSelf(name)) {
+      setCurrentView("profile");
+      return;
+    }
+    setProfileUsername(name);
+    setCurrentView("public-profile");
+  }, [isSelf]);
+  // Kendi profil adresini açtıysan düzenlenebilir profilin gösterilir
+  useEffect(() => {
+    if (currentView === "public-profile" && isSelf(profileUsername)) setCurrentView("profile");
+  }, [currentView, profileUsername, isSelf]);
+  // Sunucunun bulduğu adın doğru yazımı: /profile/DKEOTTO → /profile/dkeotto (geçmişe yeni kayıt eklemeden)
+  const onProfileResolved = useCallback((name) => {
+    if (isSelf(name)) {
+      setCurrentView("profile");
+      return;
+    }
+    if (!name || name === profileUsername) return;
+    const target = pathForView("public-profile", name);
+    if (target) window.history.replaceState(window.history.state, "", target + window.location.search);
+    setProfileUsername(name);
+  }, [isSelf, profileUsername]);
 
   // Görünüm ↔ adres: her bölümün kendi adresi olur; geri/ileri tuşu ve yenileme çalışır.
   const urlSyncedOnce = useRef(false);
@@ -1718,7 +1243,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [isInRoom, setIsInRoom] = useState(false);
   const [isHost, setIsHost] = useState(false);
-  const [selectedUser, setSelectedUser] = useState(null);
   const [synListLevel, setSynListLevel] = useState("ALL");
   const [phrasalListLevel, setPhrasalListLevel] = useState("ALL");
   const [synListSearch, setSynListSearch] = useState("");
@@ -2213,11 +1737,12 @@ function App() {
   // URL Popstate
   useEffect(() => {
     const onPop = () => {
-      const { view, siteInfoTab: tab, wordLevel, wotdSlug: slug } = viewForPath(window.location.pathname);
+      const { view, siteInfoTab: tab, wordLevel, wotdSlug: slug, profileUsername: profile } = viewForPath(window.location.pathname);
       setCurrentView(view);
       if (tab) setSiteInfoTab(tab);
       if (view === "word-list") setSelectedLevel(wordLevel || "ALL");
       if (view === "word-of-the-day") setWotdSlug(slug || null);
+      if (view === "public-profile") setProfileUsername(profile || null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -2444,9 +1969,20 @@ function App() {
       )}
       {currentView === 'classroom' && <ClassroomView user={user} setCurrentView={setCurrentView} startCustomPractice={startCustomPractice} />}
       {currentView === 'pricing' && <PricingPage user={user} onBack={() => setCurrentView('practice')} onGoPremium={() => setShowPricing(true)} />}
-      {currentView === 'profile' && <ProfileView user={user} setUser={setUser} logout={onLogout} setCurrentView={setCurrentView} />}
-      {currentView === 'public-profile' && <PublicProfileView selectedUser={selectedUser} setCurrentView={setCurrentView} />}
-      {currentView === 'leaderboard' && <LeaderboardView user={user} setCurrentView={setCurrentView} setSelectedUser={setSelectedUser} />}
+      {currentView === 'profile' && (
+        <ProfileView user={user} setUser={setUser} logout={onLogout} setCurrentView={setCurrentView} onLogin={() => setShowLogin(true)} speakWord={speakWord} />
+      )}
+      {currentView === 'public-profile' && (
+        <PublicProfileView
+          username={profileUsername}
+          viewer={user}
+          setCurrentView={setCurrentView}
+          onLogin={() => setShowLogin(true)}
+          onResolved={onProfileResolved}
+          speakWord={speakWord}
+        />
+      )}
+      {currentView === 'leaderboard' && <LeaderboardView user={user} onOpenProfile={openProfile} />}
       {currentView === 'matching-game' && <MatchingGameView words={words} setCurrentView={setCurrentView} />}
       {currentView === 'draw-reveal' && (
         <DrawRevealGame 

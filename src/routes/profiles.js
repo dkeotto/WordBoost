@@ -5,7 +5,7 @@ const { getAuthTokenFromHeader } = require('../lib/authToken');
 const { isPremiumUser } = require('../lib/premium');
 const { pushAdminError } = require('../state');
 const { JWT_SECRET } = require('../config');
-const { buildUserSearchFilter } = require('../lib/userSearch');
+const { buildUserSearchFilter, buildProfileLookup } = require('../lib/userSearch');
 const { searchLimiter } = require('../middleware/rateLimiters');
 
 const router = express.Router();
@@ -233,9 +233,12 @@ router.get('/users/search', searchLimiter, async (req, res) => {
 
 router.get('/users/:username', async (req, res) => {
   try {
-    const user = await User.findOne({ username: req.params.username })
-      .select("username nickname avatar bio stats streak badges createdAt premiumUntil");
-    
+    const fields = "username nickname avatar bio stats streak badges createdAt premiumUntil";
+    // Önce birebir ad; bulunamazsa harf büyüklüğüne bakmadan (adres elle yazılmış olabilir)
+    let user = await User.findOne({ username: req.params.username }).select(fields);
+    const loose = user ? null : buildProfileLookup(req.params.username);
+    if (loose) user = await User.findOne(loose).select(fields).maxTimeMS(2000);
+
     if (!user) return res.status(404).json({ error: "User not found" });
 
     const o = user.toObject();

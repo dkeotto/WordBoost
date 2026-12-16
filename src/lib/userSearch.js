@@ -28,4 +28,15 @@ function buildUserSearchFilter(rawQuery) {
   };
 }
 
-module.exports = { buildUserSearchFilter, escapeRegex, MIN_QUERY_LENGTH, MAX_QUERY_LENGTH };
+/**
+ * /profile/<kullanıcı adı> adresi için filtre: adın tamamı, harf büyüklüğüne bakmadan.
+ * @param {unknown} rawUsername req.params.username
+ * @returns {object|null}
+ */
+function buildProfileLookup(rawUsername) {
+  if (typeof rawUsername !== 'string') return null;
+  if (rawUsername.length < 1 || rawUsername.length > 64) return null;
+  return { username: { $regex: '^' + escapeRegex(rawUsername) + '$', $options: 'i' } };
+}
+
+module.exports = { buildUserSearchFilter, buildProfileLookup, escapeRegex, MIN_QUERY_LENGTH, MAX_QUERY_LENGTH };

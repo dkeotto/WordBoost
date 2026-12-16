@@ -177,3 +177,28 @@ test('Günün Kelimesi sayfaları önceden üretilir ve site haritasına yayıml
   assert.match(xml, /<loc>https:\/\/wordboost\.com\.tr\/gunun-kelimesi\/abundant<\/loc>/);
   assert.doesNotMatch(xml, /gunun-kelimesi\/accumulate/);
 });
+
+test('profil adresleri: /profile/<kullanıcı adı>', () => {
+  assert.deepStrictEqual(viewForPath('/profile/dkeotto'), {
+    view: 'public-profile', siteInfoTab: null, wordLevel: null, profileUsername: 'dkeotto', known: true,
+  });
+  // Kullanıcı adının büyük/küçük harfi ve özel karakterleri korunur
+  assert.strictEqual(viewForPath('/profile/DkeOtto/').profileUsername, 'DkeOtto');
+  assert.strictEqual(viewForPath('/profile/ali%C5%9F').profileUsername, 'aliş');
+  assert.strictEqual(viewForPath('/profile/%E0%A4').view, 'profile'); // bozuk adres çökmez
+  assert.strictEqual(viewForPath('/profile').view, 'profile');
+  assert.strictEqual(viewForPath('/Profile/').view, 'profile');
+
+  assert.strictEqual(pathForView('profile'), '/profile');
+  assert.strictEqual(pathForView('profile', 'dkeotto'), '/profile/dkeotto');
+  assert.strictEqual(pathForView('public-profile', 'dkeotto'), '/profile/dkeotto');
+  assert.strictEqual(pathForView('public-profile', 'a b/c'), '/profile/a%20b%2Fc');
+  assert.strictEqual(viewForPath(pathForView('public-profile', 'a b/c')).profileUsername, 'a b/c');
+
+  const seo = seoForView('public-profile', 'dkeotto');
+  assert.strictEqual(seo.path, '/profile/dkeotto');
+  assert.match(seo.title, /@dkeotto/);
+  assert.strictEqual(seo.index, false);
+  assert.strictEqual(seoForView('profile', 'dkeotto').index, false);
+  assert.ok(!sitemapEntries().some((r) => r.path.startsWith('/profile')));
+});

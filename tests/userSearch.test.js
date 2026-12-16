@@ -33,3 +33,16 @@ test('çok kısa, çok uzun, boş veya metin olmayan sorgu aranmaz', () => {
 test('baştaki/sondaki boşluk kırpılır', () => {
   assert.strictEqual(buildUserSearchFilter('  ali  ').$or[0].username.$regex, 'ali');
 });
+
+test('profil adresi kullanıcı adını harf büyüklüğüne bakmadan birebir arar', () => {
+  const { buildProfileLookup } = require('../src/lib/userSearch');
+  const f = buildProfileLookup('DkeOtto');
+  assert.deepStrictEqual(f, { username: { $regex: '^DkeOtto$', $options: 'i' } });
+  assert.ok(new RegExp(f.username.$regex, 'i').test('dkeotto'));
+  assert.ok(!new RegExp(f.username.$regex, 'i').test('dkeotto2'));
+  // Özel karakterler regex olarak yorumlanmaz
+  assert.strictEqual(buildProfileLookup('a.b').username.$regex, '^a\\.b$');
+  assert.strictEqual(buildProfileLookup(''), null);
+  assert.strictEqual(buildProfileLookup('x'.repeat(65)), null);
+  assert.strictEqual(buildProfileLookup(['dkeotto']), null);
+});
