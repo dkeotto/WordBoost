@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Icon from "./Icon";
 import AdminOverview from "./admin/AdminOverview";
+import { aiLegLabel, aiRuntimeLabel } from "./admin/aiLabels";
 import "./AdminPanel.css";
 import "./admin/admin.css";
 
@@ -14,26 +15,6 @@ const ADMIN_TABS = [
 const TAB_KEY = "wb_admin_tab";
 
 const STORAGE_TOKEN_KEY = "wb_admin_token";
-
-function aiLegLabel(id) {
-  if (id === "groq") return "Groq (Llama)";
-  if (id === "ai_gateway") return "AI Gateway (Vercel)";
-  if (id === "anthropic") return "Anthropic Claude";
-  if (id === "gemini_pro") return "Gemini 1.5 Pro 💎";
-  if (id === "gemini_flash_1") return "Gemini 2.0 Flash (Key 1)";
-  if (id === "gemini_flash_3") return "Gemini 2.0 Flash (Key 3)";
-  return String(id || "—");
-}
-
-function aiRuntimeLabel(name) {
-  if (name === "failover") return "Otomatik yedekleme (Groq ↔ Gateway)";
-  if (name === "multi_failover") return "Genişleştirilmiş çoklu yedekleme (Groq + Gateway + Gemini Flash)";
-  if (name === "premium_gemini_pro") return "Premium — Gemini 1.5 Pro öncelikli";
-  if (name === "groq") return "Yalnız Groq";
-  if (name === "ai_gateway") return "Yalnız AI Gateway";
-  if (name === "anthropic") return "Anthropic Claude";
-  return name || "—";
-}
 
 export default function AdminPanel({ setCurrentView }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(STORAGE_TOKEN_KEY) || "");
@@ -898,7 +879,7 @@ export default function AdminPanel({ setCurrentView }) {
         <section className="admin-section admin-section--ai-providers">
           <h3>AI sağlayıcıları</h3>
           <p className="admin-small">
-            Çalışma modu: <strong>{aiRuntimeLabel(aiProviders.runtimeName)}</strong>
+            Çalışma modu: <strong>{aiRuntimeLabel(aiProviders.runtimeName, aiProviders.legs)}</strong>
             {aiProviders.failoverEnabled ? (
               <>
                 {" "}
