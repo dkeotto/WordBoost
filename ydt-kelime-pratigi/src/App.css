@@ -8104,3 +8104,11 @@ button:disabled {
     transition: none;
   }
 }
+
+/* Liderlik tablosu satırları profil bağlantısıdır */
+a.lb-item,
+a.search-result-item {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
