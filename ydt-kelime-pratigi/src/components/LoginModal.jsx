@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getGoogleAuthUrl } from "../utils/backendOrigin";
 import { readResponseJson } from "../utils/httpJson";
+import "./sections/screens.css";
 
 export default function LoginModal({ onLogin, onClose }) {
   const [activeTab, setActiveTab] = useState("login"); // 'login', 'register', 'verify', 'forgot', 'reset'

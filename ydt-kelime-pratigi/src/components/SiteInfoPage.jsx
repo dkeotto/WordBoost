@@ -2,6 +2,10 @@ import React, { useCallback } from "react";
 import { PrivacyLegalBody, TermsLegalBody } from "./LegalBodies";
 import "./LegalPages.css";
 import "./SiteInfoPage.css";
+import Icon from "./Icon";
+import { SecHeader } from "./sections/SecParts";
+import "./sections/sections.css";
+import "./sections/screens.css";
 
 const TABS = [
   { id: "features", label: "Özellikler" },
@@ -310,19 +314,23 @@ export default function SiteInfoPage({ tab, onTabChange, onBack }) {
   }, []);
 
   return (
-    <div className="site-info-page">
-      <button type="button" className="legal-back site-info-back" onClick={onBack}>
-        ← Uygulamaya dönün
-      </button>
+    <div className="site-info-page sec-page sec-page--mid info-page">
+      <SecHeader
+        eyebrow="Bilgi merkezi"
+        icon="info"
+        title="WordBoost hakkında"
+        sub="Neler sunduğumuz, kim olduğumuz ve verilerini nasıl koruduğumuz."
+        actions={
+          <button type="button" className="sec-btn sec-btn--ghost" onClick={onBack}>
+            <Icon name="chevronLeft" size={16} /> Uygulamaya dön
+          </button>
+        }
+      />
 
-      <p className="site-info-tab-legend" id="site-info-tab-legend">
-        Aşağıdaki dört düğme <strong>site genelinde</strong> sekme değiştirir (Özellikler, Hakkında, Gizlilik, Şartlar).
-      </p>
       <div
-        className="site-info-tabs"
+        className="site-info-tabs info-tabs"
         role="tablist"
         aria-label="Bilgi merkezi sekmeleri"
-        aria-describedby="site-info-tab-legend"
       >
         {TABS.map((t) => (
           <button
@@ -355,9 +363,6 @@ export default function SiteInfoPage({ tab, onTabChange, onBack }) {
 
       {safeTab === "features" && (
         <footer className="site-info-footer-legal">
-          <p className="site-info-footer-hint">
-            Yasal metinler için üstteki <strong>sekme</strong> düğmelerinden Gizlilik veya Şartlar&apos;ı seçebilirsiniz.
-          </p>
           <div className="site-info-footer-links">
             <button type="button" className="site-info-linkish" onClick={() => onTabChange("privacy")}>
               Gizlilik politikası
@@ -421,20 +426,13 @@ function FeaturesTabContent({ onTocClick }) {
     <article className="site-info-article site-info-article--features">
       <h1 className="site-info-hero-title">WordBoost özellikleri</h1>
       <p className="site-info-lead">
-        Aşağıda WordBoost&apos;un sunduğu deneyimler, ürün dilinde ve ayrıntılı biçimde özetlenmiştir. Üst menü ve
-        &quot;Daha fazla&quot; listesinden modüllere tek tıkla geçebilirsiniz; bu sayfa ise yatırımınızın ve zamanınızın
-        karşılığında neler aldığınızı şeffafça gösterir. İçindekiler yalnızca sayfa içinde kaydırır — sekme değiştirmez.
+        WordBoost'ta neler yapabileceğinin özeti. Bir başlığa dokunursan o bölüme gidersin.
       </p>
 
       <nav className="site-info-toc" aria-label="Özellikler sayfası içindekiler">
         <div className="site-info-toc-header">
-          <span className="site-info-toc-badge">İçindekiler</span>
-          <h2 className="site-info-toc-title">Bölümlere git</h2>
+          <h2 className="site-info-toc-title">İçindekiler</h2>
         </div>
-        <p className="site-info-toc-hint" id="site-info-toc-hint-text">
-          Bu listedeki düğmeler <strong>yalnızca aşağı kaydırır</strong>; üstteki Özellikler, Hakkında, Gizlilik ve
-          Şartlar <strong>sekme</strong> düğmelerini değiştirmez.
-        </p>
         <ol className="site-info-toc-list" role="list">
           {FEATURE_SECTIONS.map((s, idx) => (
             <li key={s.id} role="listitem">
@@ -442,14 +440,13 @@ function FeaturesTabContent({ onTocClick }) {
                 type="button"
                 className="site-info-toc-btn"
                 onClick={(e) => onTocClick(e, s.id)}
-                aria-describedby="site-info-toc-hint-text"
               >
                 <span className="site-info-toc-num" aria-hidden>
                   {idx + 1}.
                 </span>
                 <span className="site-info-toc-label">{s.title}</span>
                 <span className="site-info-toc-arrow" aria-hidden>
-                  ↓
+                  <Icon name="chevronDown" size={15} />
                 </span>
               </button>
             </li>

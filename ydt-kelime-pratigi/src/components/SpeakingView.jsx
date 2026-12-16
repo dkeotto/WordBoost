@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickVoice, readVoicePrefs } from "../utils/speech";
+import Icon from "./Icon";
+import { SecHeader, Chips } from "./sections/SecParts";
+import { LEVEL_OPTIONS } from "./sections/secUtils";
+import "./sections/sections.css";
+import "./sections/screens.css";
 import { CURATED_SYNONYMS } from "../data/curatedSynonyms.js";
 import { CURATED_PHRASAL_VERBS } from "../data/curatedPhrasalVerbs.js";
 
@@ -14,12 +19,12 @@ function saveFavs(set) {
 }
 
 // ── constants ──────────────────────────────────────────────────────────────
-const LEVELS = ["ALL", "A1", "A2", "B1", "B2", "C1", "C2"];
 const MODES  = [
-  { id: "words",    label: "🔤 Kelimeler", icon: "🔤" },
-  { id: "synonyms", label: "🔁 Synonyms",  icon: "🔁" },
-  { id: "phrasal",  label: "🧩 Phrasal",   icon: "🧩" },
+  { id: "words",    label: "Kelimeler",     icon: "book" },
+  { id: "synonyms", label: "Eş anlamlılar", icon: "repeat" },
+  { id: "phrasal",  label: "Phrasal verb",  icon: "puzzle" },
 ];
+const SPEAK_LEVELS = LEVEL_OPTIONS.filter((o) => o.value !== "YDT");
 
 // ── sentence templates (universal — work for any POS) ──────────────────────
 const SENTENCE_TEMPLATES = [
@@ -155,11 +160,33 @@ function buildPhrasalPool() {
 
 // ── Mic wave animation ─────────────────────────────────────────────────────
 const MicWave = ({ active }) => (
-  <div className={`sp-mic-wave ${active ? "active" : ""}`} aria-hidden>
+  <div className={`spk-wave${active ? " is-on" : ""}`} aria-hidden>
     {[0, 1, 2, 3, 4].map((i) => (
-      <span key={i} className="sp-mic-bar" style={{ animationDelay: `${i * 0.12}s` }} />
+      <span key={i} style={{ animationDelay: `${i * 0.12}s` }} />
     ))}
   </div>
+);
+
+const MIC_LABEL = {
+  idle: "Söyle",
+  listening: "Dinliyorum… durdur",
+  processing: "İşleniyor…",
+  correct: "Doğru",
+  wrong: "Yeniden dene",
+};
+
+const MicButton = ({ status, onClick, idleLabel, id }) => (
+  <button
+    id={id}
+    type="button"
+    className={`spk-mic is-${status}`}
+    onClick={onClick}
+    disabled={status === "processing" || status === "correct"}
+    aria-label={status === "listening" ? "Kaydı durdur" : idleLabel}
+  >
+    <span className="spk-mic-icon"><Icon name={status === "correct" ? "check" : status === "wrong" ? "repeat" : "mic"} size={22} /></span>
+    <span>{status === "idle" ? idleLabel : MIC_LABEL[status]}</span>
+  </button>
 );
 
 // ── createRecognizer helper ─────────────────────────────────────────────────
@@ -213,29 +240,27 @@ function createRecognizer({ onSpoken, onError, resultReceivedRef, setListening, 
 
 // ── Voice Picker modal ─────────────────────────────────────────────────────
 const VoicePicker = ({ voices, selectedURI, onSelect, onClose }) => (
-  <div className="sp-voice-overlay" role="dialog" aria-modal="true" aria-label="Ses Seç" onClick={onClose}>
-    <div className="sp-voice-modal" onClick={(e) => e.stopPropagation()}>
-      <div className="sp-voice-modal-header">
-        <span>🔊 Ses Seç</span>
-        <button className="sp-voice-close" onClick={onClose} aria-label="Kapat">✕</button>
+  <div className="spk-overlay" role="dialog" aria-modal="true" aria-label="Ses seç" onClick={onClose}>
+    <div className="spk-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="spk-modal-head">
+        <strong>Ses seç</strong>
+        <button type="button" className="sec-icon-btn" onClick={onClose} aria-label="Kapat"><Icon name="close" size={18} /></button>
       </div>
-      <p className="sp-voice-hint">Cümleyi okuyacak sesi seçin:</p>
-      <div className="sp-voice-list">
-        <button
-          className={`sp-voice-item ${!selectedURI ? "active" : ""}`}
-          onClick={() => onSelect(null)}
-        >
-          <span className="sp-voice-name">🤖 Varsayılan Ses</span>
-          <span className="sp-voice-lang">en-US</span>
+      <p className="sec-muted">Cümleyi okuyacak sesi seç.</p>
+      <div className="spk-voice-list">
+        <button type="button" className={`spk-voice${!selectedURI ? " is-on" : ""}`} onClick={() => onSelect(null)}>
+          <span>Varsayılan ses</span>
+          <em>en-US</em>
         </button>
         {voices.map((v) => (
           <button
             key={v.voiceURI}
-            className={`sp-voice-item ${selectedURI === v.voiceURI ? "active" : ""}`}
+            type="button"
+            className={`spk-voice${selectedURI === v.voiceURI ? " is-on" : ""}`}
             onClick={() => onSelect(v.voiceURI)}
           >
-            <span className="sp-voice-name">{v.name}</span>
-            <span className="sp-voice-lang">{v.lang}</span>
+            <span>{v.name}</span>
+            <em>{v.lang}</em>
           </button>
         ))}
       </div>
@@ -248,55 +273,41 @@ const SentencePanel = ({
   sentence, onVoicePickerOpen, onCancel, onSpeak,
   sentStatus, sentFeedback, sentSpoken, onMicClick, onRetry,
 }) => (
-  <div className="sp-sentence-panel">
-    <div className="sp-sentence-header">
-      <span className="sp-sentence-title">💬 Cümle Pratiği</span>
-      <button className="sp-sentence-cancel" onClick={onCancel} aria-label="Cümle pratiğini kapat">
-        ✕ İptal
+  <div className="spk-sentence">
+    <div className="spk-sentence-head">
+      <span className="sec-label"><Icon name="quote" size={14} /> Cümle pratiği</span>
+      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={onCancel}>
+        <Icon name="close" size={15} /> Kapat
       </button>
     </div>
 
-    <div className="sp-sentence-text">&ldquo;{sentence}&rdquo;</div>
+    <p className="spk-sentence-text" lang="en">{sentence}</p>
 
-    <div className="sp-sentence-tts-row">
-      <button className="sp-sentence-tts-btn" onClick={onSpeak} aria-label="Cümleyi sesli dinle">
-        🔊 Dinle
+    <div className="spk-row">
+      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={onSpeak}>
+        <Icon name="volume" size={16} /> Dinle
       </button>
-      <button className="sp-voice-pick-btn" onClick={onVoicePickerOpen} aria-label="TTS sesi seç">
-        🎛️ Ses Seç
+      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={onVoicePickerOpen}>
+        <Icon name="sliders" size={16} /> Ses seç
       </button>
     </div>
 
-    <div className="sp-mic-section" style={{ marginTop: "0.5rem" }}>
+    <div className="spk-mic-area">
       <MicWave active={sentStatus === "listening"} />
-      <button
-        id="sp-sent-mic-btn"
-        className={`sp-mic-btn sp-sent-mic-btn ${sentStatus === "listening" ? "sp-mic-btn--active" : ""}`}
-        onClick={onMicClick}
-        disabled={sentStatus === "processing" || sentStatus === "correct"}
-        aria-label={sentStatus === "listening" ? "Kaydı durdur" : "Cümleyi söyle"}
-      >
-        {sentStatus === "idle"       && "🎙️ Cümleyi Söyle"}
-        {sentStatus === "listening"  && "⏹ Durdur"}
-        {sentStatus === "processing" && "⏳ İşleniyor…"}
-        {sentStatus === "correct"    && "✅ Harika!"}
-        {sentStatus === "wrong"      && "🔁 Tekrar Dene"}
-      </button>
-      {sentStatus === "listening" && (
-        <p className="sp-listening-hint">Cümleyi söyleyin… bitince durdurabilirsiniz</p>
-      )}
+      <MicButton id="sp-sent-mic-btn" status={sentStatus} onClick={onMicClick} idleLabel="Cümleyi söyle" />
+      {sentStatus === "listening" && <p className="sec-muted">Cümleyi söyle, bitince durdurabilirsin.</p>}
     </div>
 
-    {(sentStatus === "correct" || sentStatus === "wrong") && (
-      <div className={`sp-result ${sentStatus === "correct" ? "sp-result--correct" : "sp-result--wrong"}`}>
-        <p className="sp-result-text">{sentFeedback}</p>
-        {sentSpoken && (
-          <p className="sp-spoken">
-            <span className="sp-spoken-label">Söylediğiniz:</span> &ldquo;{sentSpoken}&rdquo;
-          </p>
-        )}
+    {(sentStatus === "correct" || sentStatus === "wrong" || (sentStatus === "idle" && sentFeedback)) && (
+      <div className={`sec-verdict ${sentStatus === "correct" ? "is-good" : "is-bad"}`}>
+        <div>
+          <p>{sentFeedback}</p>
+          {sentSpoken && <p className="spk-heard">Duyulan: <b>“{sentSpoken}”</b></p>}
+        </div>
         {sentStatus === "wrong" && (
-          <button className="sp-sentence-retry" onClick={onRetry}>🔁 Tekrar Dene</button>
+          <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={onRetry}>
+            <Icon name="repeat" size={15} /> Yeniden dene
+          </button>
         )}
       </div>
     )}
@@ -465,8 +476,8 @@ const SpeakingView = ({
     setWordStatus(isCorrect ? "correct" : "wrong");
     setWordFeedback(
       isCorrect
-        ? "🎉 Harika! Doğru söyledin!"
-        : `❌ "${spoken || "(ses algılanamadı)"}" — Doğrusu: "${question.target}"`
+        ? "Doğru söyledin."
+        : `Doğrusu: "${question.target}". Bir kez dinleyip yeniden dene.`
     );
     if (isCorrect) { setScore((s) => ({ ...s, correct: s.correct + 1 })); playSound?.("correct"); }
     else           { setScore((s) => ({ ...s, wrong:   s.wrong   + 1 })); playSound?.("wrong"); }
@@ -481,8 +492,8 @@ const SpeakingView = ({
     setSentStatus(isCorrect ? "correct" : "wrong");
     setSentFeedback(
       isCorrect
-        ? "🎉 Mükemmel! Cümleyi doğru söyledin!"
-        : `❌ "${spoken || "(ses algılanamadı)"}" — Cümleyi dikkatlice dinleyip tekrar deneyin.`
+        ? "Cümleyi doğru söyledin."
+        : "Biraz farklı duyuldu. Cümleyi bir kez dinleyip yeniden dene."
     );
     playSound?.(isCorrect ? "correct" : "wrong");
   }, [sentence, playSound]);
@@ -515,14 +526,14 @@ const SpeakingView = ({
 
     const rec = createRecognizer({
       onSpoken:          (t) => { setSentStatus("processing"); evaluateSentence(t); },
-      onError:           (msg) => { setSentStatus("idle"); setSentFeedback("⚠️ " + msg); },
+      onError:           (msg) => { setSentStatus("idle"); setSentFeedback(msg); },
       resultReceivedRef: sentResultRef,
       setListening:      () => setSentStatus("listening"),
       setIdle:           () => setSentStatus("idle"),
     });
     if (!rec) return;
     sentRecRef.current = rec;
-    try { rec.start(); } catch (err) { setSentStatus("idle"); setSentFeedback("⚠️ Mikrofon başlatılamadı: " + err.message); }
+    try { rec.start(); } catch (err) { setSentStatus("idle"); setSentFeedback("Mikrofon başlatılamadı: " + err.message); }
   }, [stopSentRec, evaluateSentence]);
 
   // ── Button handlers ──────────────────────────────────────────────────────
@@ -571,21 +582,22 @@ const SpeakingView = ({
   // ── Unsupported browser ──────────────────────────────────────────────────
   if (!browserOk) {
     return (
-      <div className="synonyms-view">
-        <div className="sp-unsupported">
-          <div className="sp-unsupported-icon">🌐</div>
-          <h2>Speaking desteklenmiyor</h2>
-          <p>Bu özellik <strong>Google Chrome</strong> veya <strong>Microsoft Edge</strong> tarayıcısında çalışır.</p>
+      <div className="sec-page sec-page--narrow">
+        <SecHeader eyebrow="Pratik · Konuşma" icon="mic" title="Konuşma pratiği" />
+        <div className="sec-empty">
+          <span className="sec-empty-icon"><Icon name="mic" size={22} /></span>
+          <h3>Bu tarayıcı ses tanımayı desteklemiyor</h3>
+          <p>Konuşma pratiği <strong>Google Chrome</strong> veya <strong>Microsoft Edge</strong> ile çalışır.</p>
         </div>
       </div>
     );
   }
 
+  const modeLabel = MODES.find((m) => m.id === mode)?.label;
+
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="synonyms-view sp-view">
-
-      {/* Voice Picker Modal */}
+    <div className="sec-page sec-page--narrow spk-page">
       {voicePickerOpen && (
         <VoicePicker
           voices={voices}
@@ -595,115 +607,83 @@ const SpeakingView = ({
         />
       )}
 
-      {/* Header */}
-      <div className="syn-header sp-header">
-        <div className="sp-header-icon">🎙️</div>
-        <h2>Speaking Pratiği</h2>
-        <p>Kelime veya ifadeyi sesli söyle — telaffuzun değerlendirilsin</p>
+      <SecHeader
+        eyebrow="Pratik · Konuşma"
+        icon="mic"
+        title="Sesli söyle"
+        sub={poolReady ? "Kelimeyi ya da ifadeyi söyle, telaffuzun anında kontrol edilsin." : "Sorular hazırlanıyor…"}
+        actions={
+          <div className="spk-score" aria-label="Skor">
+            <span className="is-good"><Icon name="check" size={14} /> {score.correct}</span>
+            <span className="is-bad"><Icon name="x" size={14} /> {score.wrong}</span>
+          </div>
+        }
+      />
+
+      <div className="spk-controls" style={!poolReady ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
+        <Chips
+          label="Çalışma türü"
+          value={mode}
+          onChange={setMode}
+          options={MODES.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))}
+        />
+        <Chips label="Seviye" value={level} onChange={setLevel} options={SPEAK_LEVELS} />
       </div>
 
-      {/* Mode Tabs */}
-      <div className="sp-mode-tabs">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            className={`sp-mode-tab ${mode === m.id ? "active" : ""}`}
-            onClick={() => setMode(m.id)}
-          >
-            {m.label}
-          </button>
-        ))}
+      <div className="sec-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+        <span style={{ width: `${progress}%` }} />
       </div>
 
-      {/* Controls Row */}
-      <div className="syn-controls" style={!poolReady ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
-        <label>Seviye:</label>
-        <select value={level} onChange={(e) => setLevel(e.target.value)}>
-          {LEVELS.map((lv) => <option key={lv} value={lv}>{lv}</option>)}
-        </select>
-        <div className="syn-score">
-          <span>✅ Doğru: {score.correct}</span>
-          <span>❌ Yanlış: {score.wrong}</span>
+      {poolReady && pool.length === 0 && (
+        <div className="sec-empty">
+          <span className="sec-empty-icon"><Icon name="info" size={22} /></span>
+          <h3>Bu seviyede soru yok</h3>
+          <p>Başka bir seviye seç.</p>
         </div>
-      </div>
+      )}
 
-      {/* Progress */}
-      <div className="syn-progress">
-        <div className="syn-progress-fill" style={{ width: `${progress}%` }} />
-      </div>
-
-      {/* Loading */}
-      {!poolReady && <div className="empty-state" role="status">Sorular hazırlanıyor…</div>}
-
-      {/* Empty pool */}
-      {poolReady && pool.length === 0 && <div className="empty-state">Bu seviyede soru bulunamadı.</div>}
-
-      {/* Main Quiz Card */}
       {poolReady && pool.length > 0 && question && (
-        <div className={`syn-quiz-card sp-card${wordStatus === "correct" ? " sp-card--correct" : wordStatus === "wrong" ? " sp-card--wrong" : ""}`}>
-
-          {/* Meta row */}
-          <div className="syn-meta">
-            <span className="syn-level-badge">{question.level}</span>
-            <span className="syn-qno">Soru {questionNo}/{pool.length}</span>
-            <span className="sp-mode-badge">{(MODES || []).find((m) => m.id === mode)?.icon} {mode}</span>
+        <section className={`sec-card spk-card${wordStatus === "correct" ? " is-good" : wordStatus === "wrong" ? " is-bad" : ""}`}>
+          <div className="spk-meta">
+            <span className="sec-level">{question.level}</span>
+            <span className="sec-muted">{modeLabel} · {questionNo}/{pool.length}</span>
           </div>
 
-          {/* Prompt */}
-          <div className="sp-prompt-section">
-            <p className="sp-prompt-label">
-              {mode === "words"    && "Bu kelimeyi söyle:"}
-              {mode === "synonyms" && "Bu kelimenin eş anlamlısını söyle:"}
-              {mode === "phrasal"  && "Bu fiilin phrasal verb'ünü söyle:"}
-            </p>
+          <p className="spk-prompt">
+            {mode === "words"    && "Bu kelimeyi söyle"}
+            {mode === "synonyms" && "Bu kelimenin eş anlamlısını söyle"}
+            {mode === "phrasal"  && "Bu fiilin phrasal verb hâlini söyle"}
+          </p>
 
-            {/* Word + TTS + Favorite */}
-            <div className="sp-word-display">
-              <span className="sp-word">{question.display}</span>
-              <button
-                className="sp-tts-btn"
-                onClick={handleSpeak}
-                title="Doğru telaffuzu dinle"
-                aria-label="Doğru telaffuzu dinle"
-              >
-                🔊
+          <div className="spk-word">
+            <h2 lang="en">{question.display}</h2>
+            <div className="spk-word-actions">
+              <button type="button" className="sec-icon-btn" onClick={handleSpeak} aria-label="Doğru telaffuzu dinle" title="Dinle">
+                <Icon name="volume" size={19} />
               </button>
-              {/* Favorite button */}
               <button
-                className={`sp-fav-btn${isFavorite ? " sp-fav-btn--active" : ""}`}
+                type="button"
+                className={`sec-icon-btn sec-fav${isFavorite ? " is-on" : ""}`}
                 onClick={handleToggleFav}
-                title={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+                aria-pressed={isFavorite}
                 aria-label={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
               >
-                {isFavorite ? "⭐" : "☆"}
+                <Icon name="star" size={18} />
               </button>
             </div>
-
-            {/* Target hint for synonyms/phrasal */}
-            {(mode === "synonyms" || mode === "phrasal") && (
-              <div className="sp-target-hint">
-                <span>Hedef ifade: </span><strong>{question.phrase}</strong>
-              </div>
-            )}
           </div>
 
-          {/* Info section */}
-          <div className="sp-info-section">
-            {question.hint && (
-              <p className="sp-info-row">
-                <span className="sp-info-label">📖 Anlam:</span>
-                <span>{question.hint}</span>
-              </p>
-            )}
-            {question.example && (
-              <p className="sp-info-row">
-                <span className="sp-info-label">💬 Örnek:</span>
-                <span className="sp-example">{question.example}</span>
-              </p>
-            )}
-          </div>
+          {(mode === "synonyms" || mode === "phrasal") && (
+            <p className="spk-target">Hedef: <b lang="en">{question.phrase}</b></p>
+          )}
 
-          {/* ── Sentence Trigger / Panel ── */}
+          {(question.hint || question.example) && (
+            <dl className="spk-info">
+              {question.hint && (<><dt>Anlam</dt><dd>{question.hint}</dd></>)}
+              {question.example && (<><dt>Örnek</dt><dd lang="en"><i>{question.example}</i></dd></>)}
+            </dl>
+          )}
+
           {sentOpen ? (
             <SentencePanel
               sentence={sentence}
@@ -717,63 +697,41 @@ const SpeakingView = ({
               onRetry={handleSentenceRetry}
             />
           ) : (
-            <button
-              className="sp-sentence-trigger"
-              onClick={handleOpenSentence}
-              title="Bu kelimeyle örnek cümle oluştur ve telaffuz pratği yap"
-            >
-              ✍️ Bu kelime ile cümle oluştur
-            </button>
-          )}
-
-          {/* ── Word Mic Section (hidden while sentence panel is open) ── */}
-          {!sentOpen && (
             <>
-              <div className="sp-mic-section">
+              <div className="spk-mic-area">
                 <MicWave active={wordStatus === "listening"} />
-                <button
-                  id="sp-mic-btn"
-                  className={`sp-mic-btn${wordStatus === "listening" ? " sp-mic-btn--active" : ""}${["correct", "wrong"].includes(wordStatus) ? " sp-mic-btn--done" : ""}`}
-                  onClick={handleWordMicClick}
-                  disabled={wordStatus === "processing" || wordStatus === "correct"}
-                  aria-label={wordStatus === "listening" ? "Kaydı durdur" : "Telaffuzu söyle"}
-                >
-                  {wordStatus === "idle"       && "🎙️ Söyle"}
-                  {wordStatus === "listening"  && "⏹ Durdur"}
-                  {wordStatus === "processing" && "⏳ İşleniyor…"}
-                  {wordStatus === "correct"    && "✅ Doğru!"}
-                  {wordStatus === "wrong"      && "🔁 Tekrar Dene"}
-                </button>
-                {wordStatus === "listening" && (
-                  <p className="sp-listening-hint">Söylüyorsunuz… bekleniyor</p>
-                )}
+                <MicButton id="sp-mic-btn" status={wordStatus} onClick={handleWordMicClick} idleLabel="Söyle" />
+                {wordStatus === "listening" && <p className="sec-muted">Seni dinliyorum…</p>}
               </div>
 
-              {wordMicErr && <div className="sp-mic-error" role="alert">⚠️ {wordMicErr}</div>}
+              {wordMicErr && <div className="sec-verdict is-bad" role="alert"><p>{wordMicErr}</p></div>}
 
               {(wordStatus === "correct" || wordStatus === "wrong") && (
-                <div className={`sp-result${wordStatus === "correct" ? " sp-result--correct" : " sp-result--wrong"}`}>
-                  <p className="sp-result-text">{wordFeedback}</p>
-                  {wordSpoken && (
-                    <p className="sp-spoken">
-                      <span className="sp-spoken-label">Söylediğiniz:</span> &ldquo;{wordSpoken}&rdquo;
-                    </p>
-                  )}
+                <div className={`sec-verdict ${wordStatus === "correct" ? "is-good" : "is-bad"}`}>
+                  <div>
+                    <p>{wordFeedback}</p>
+                    {wordSpoken && <p className="spk-heard">Duyulan: <b>“{wordSpoken}”</b></p>}
+                  </div>
                 </div>
               )}
+
+              <button type="button" className="spk-sentence-open" onClick={handleOpenSentence}>
+                <Icon name="quote" size={16} />
+                <span>Bu kelimeyle bir cümle söyle</span>
+                <Icon name="chevronRight" size={16} />
+              </button>
             </>
           )}
 
-          {/* Navigation */}
-          <div className="syn-nav-buttons">
-            <button className="syn-prev-btn" onClick={handlePrev} disabled={idx === 0}>
-              ← Önceki
+          <div className="spk-nav">
+            <button type="button" className="sec-btn sec-btn--ghost" onClick={handlePrev} disabled={idx === 0}>
+              <Icon name="chevronLeft" size={16} /> Önceki
             </button>
-            <button className="syn-next-btn" onClick={advance}>
-              Sonraki →
+            <button type="button" className="sec-btn sec-btn--primary" onClick={advance}>
+              Sonraki <Icon name="chevronRight" size={16} />
             </button>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

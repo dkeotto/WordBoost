@@ -46,6 +46,7 @@ import { speak } from "./utils/speech";
 import { feedbackFor, countToday } from "./utils/answerFeedback";
 import { readDailyGoal } from "./components/home/homeData";
 import { toggleFavoriteIn } from "./utils/favorites";
+import { RoomMenuView, RoomView } from "./components/sections/RoomViews";
 import { pathForView, viewForPath, SITE_INFO_TABS } from "./seo/routes";
 import "./App.css";
 import "./styles/theme.css";
@@ -255,66 +256,6 @@ const PracticeView = ({
       </div>
     </div>
 );
-
-const RoomMenuView = ({ username, createRoom, joinRoom, loading, error }) => (
-    <div className="room-menu">
-      <h2>Çok Oyunculu Oda Sistemi</h2>
-      <p className="description">Arkadaşlarınla birlikte kelime çalışması yap!</p>
-      {error && <div className="error">{error}</div>}
-      <div className="input-group">
-        <input 
-          id="username-input"
-          type="text"
-          placeholder="Kullanıcı adınız"
-          defaultValue={username}
-          style={{width: '100%', padding: '15px'}}
-        />
-      </div>
-      <div className="actions">
-        <button onClick={createRoom} disabled={loading}>{loading ? 'Oluşturuluyor...' : '🎮 Yeni Oda Oluştur'}</button>
-        <div className="or">veya</div>
-        <input 
-          id="joincode-input"
-          type="text"
-          placeholder="Oda kodu (6 haneli)"
-          maxLength={6}
-          style={{width: '100%', padding: '15px'}}
-        />
-        <button onClick={joinRoom}>🚪 Odaya Katıl</button>
-      </div>
-    </div>
-);
-
-const RoomView = ({ roomCode, users, username, isHost, setCurrentView, leaveRoom }) => {
-    return (
-      <div className="room">
-        <div className="room-header">
-          <h3>Oda Kodu: <span className="code">{roomCode}</span></h3>
-          <p>Bu kodu arkadaşlarınla paylaş!</p>
-          <p style={{color: '#00d4ff', marginTop: '10px'}}>
-            👥 Odada {users.length} kişi var
-          </p>
-          {isHost && <span className="host-badge">👑 Host</span>}
-        </div>
-
-        <div className="users">
-          <h4>Kullanıcılar:</h4>
-          <ul>
-            {users.map((user, idx) => (
-              <li key={idx} className={user.username === username ? 'me' : ''}>
-                {user.username} {user.username === username && '(Sen)'} {user.isHost && '👑'}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="room-actions">
-          <button onClick={() => setCurrentView('practice')}>▶️ Çalışmaya Başla</button>
-          <button className="btn-secondary" onClick={leaveRoom}>🚪 Odadan Çık</button>
-        </div>
-      </div>
-    );
-};
 
 function App() {
   // 1. STATE & REFS

@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { apiUrl } from "../utils/apiUrl";
+import Icon from "./Icon";
+import { SecHeader } from "./sections/SecParts";
+import "./sections/sections.css";
+import "./sections/screens.css";
 
 const TYPES = [
   { id: "blog", label: "Blog yazısı" },
@@ -304,30 +308,30 @@ export default function AiWritingView({ user, onGoPremium, onGoChat }) {
   const usageLine = formatUsage(usage);
 
   return (
-    <div className="ai-writing">
-      <div className="ai-header">
-        <h2>AI Yazım Modu</h2>
-        {typeof onGoChat === "function" ? (
-          <div className="ai-chat-mode-switch">
-            <button type="button" className="ai-chat-link-btn" onClick={onGoChat}>
-              💬 AI Sohbet moduna geç
-            </button>
-          </div>
-        ) : null}
-        <p className="ai-sub">
-          {isPremium ? (
-            <span className="ai-badge ai-badge--pro">Premium</span>
-          ) : (
-            <span className="ai-badge ai-badge--free">Ücretsiz</span>
-          )}
-          {limitPerDay != null && (
-            <span className="ai-chip" title="Ücretsiz kullanımda günlük istek sayısı">
-              Bugün: {usedToday ?? "—"} / {limitPerDay}
+    <div className="ai-writing sec-page aiw-page">
+      <SecHeader
+        eyebrow="Yapay zekâ · Yazma"
+        icon="pen"
+        title="Yazma asistanı"
+        sub="Konuyu ya da taslağını yaz; yapay zekâ metni senin için yazsın veya düzeltsin."
+        actions={
+          <>
+            <span className={`sec-tag aiw-plan${isPremium ? " is-pro" : ""}`}>
+              {isPremium ? <><Icon name="crown" size={13} /> Premium</> : "Ücretsiz"}
             </span>
-          )}
-          <span className="ai-hint-inline">Metin akışla gelir; istediğinde &quot;Durdur&quot; ile kes.</span>
-        </p>
-      </div>
+            {limitPerDay != null && (
+              <span className="sec-tag" title="Ücretsiz kullanımda günlük istek sayısı">
+                Bugün {usedToday ?? "—"} / {limitPerDay}
+              </span>
+            )}
+            {typeof onGoChat === "function" ? (
+              <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={onGoChat}>
+                <Icon name="chat" size={15} /> Sohbete geç
+              </button>
+            ) : null}
+          </>
+        }
+      />
 
       {err && (
         <div className="ai-error" role="alert">
@@ -337,7 +341,7 @@ export default function AiWritingView({ user, onGoPremium, onGoChat }) {
 
       <div className="ai-grid">
         <div className="ai-card">
-          <h3>İstek</h3>
+          <h3 className="sec-card-title"><Icon name="pen" size={16} /> İstek</h3>
           <div className="ai-row ai-row--4">
             <label>
               Tür
@@ -431,7 +435,7 @@ export default function AiWritingView({ user, onGoPremium, onGoChat }) {
 
         <div className="ai-card ai-card--output">
           <div className="ai-output-head">
-            <h3>Çıktı</h3>
+            <h3 className="sec-card-title"><Icon name="doc" size={16} /> Metin</h3>
             <div className="ai-output-toolbar">
               <button type="button" className="ai-tool-btn" onClick={copyOutput} disabled={!output || isBusy}>
                 {copyFlash ? "Kopyalandı" : "Kopyala"}
@@ -473,14 +477,17 @@ export default function AiWritingView({ user, onGoPremium, onGoChat }) {
                 </ReactMarkdown>
               </div>
             ) : (
-              <p className="ai-output-empty">Henüz çıktı yok. Soldan isteğini yazıp Üret’e bas.</p>
+              <div className="aiw-empty">
+                <Icon name="sparkle" size={22} />
+                <p>Metnin burada görünecek. İsteğini yazıp <b>Üret</b>'e bas.</p>
+              </div>
             )}
           </div>
 
           <p className="ai-rewrite-title">Hızlı düzenleme</p>
           <div className="ai-rewrite-row">
             {REWRITE_MODES.map((m) => (
-              <button key={m.id} type="button" onClick={() => callRewrite(m.id)} disabled={isBusy}>
+              <button key={m.id} type="button" className="sec-chip" onClick={() => callRewrite(m.id)} disabled={isBusy}>
                 {m.label}
               </button>
             ))}

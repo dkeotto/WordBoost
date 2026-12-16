@@ -40,6 +40,9 @@ import { readResponseJson } from "../utils/httpJson";
 import { hasUnlimitedAiClient } from "../utils/premiumDisplay";
 import { extractPdfTextFromArrayBuffer } from "../utils/pdfExtract";
 import { makePdfBytesFromText } from "../utils/pdfMake";
+import Icon from "./Icon";
+import "./sections/sections.css";
+import "./sections/screens.css";
 
 const CHAT_STARTERS = [
   {
@@ -664,7 +667,7 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
   };
 
   return (
-    <div className="ai-chat-root">
+    <div className="ai-chat-root aic-root">
       <aside className={`ai-chat-sidebar ${sidebarOpen ? "ai-chat-sidebar--open" : ""}`}>
         <div className="ai-chat-sidebar-head">
           <div className="ai-chat-sidebar-brand-row" aria-label="Wordy asistan">
@@ -677,11 +680,11 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
             aria-label="Kenar çubuğunu kapat"
             onClick={() => setSidebarOpen(false)}
           >
-            ×
+            <Icon name="close" size={18} />
           </button>
         </div>
         <button type="button" className="ai-chat-new-chat" onClick={startNewChat} disabled={busy || loadingThreads}>
-          + Yeni sohbet
+          <Icon name="pen" size={16} /> Yeni sohbet
         </button>
         <div className="ai-chat-thread-list" role="navigation" aria-label="Sohbet geçmişi">
           {loadingThreads && threads.length === 0 ? (
@@ -736,13 +739,13 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                   }
                 }}
               >
-                🗑
+                <Icon name="x" size={15} />
               </button>
             </div>
           ))}
         </div>
         <p className="ai-chat-sidebar-foot">
-          Modeller bağlam + özet ile uzun yanıt üretir. Metin dosyası ekleyebilirsin (.txt, .md, .csv, .json).
+          Sohbetlerin hesabında saklanır. Metin, PDF veya görsel ekleyebilirsin.
         </p>
       </aside>
 
@@ -763,18 +766,16 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
             aria-label="Sohbet listesi"
             onClick={() => setSidebarOpen((v) => !v)}
           >
-            ☰
+            <Icon name="menu" size={18} />
           </button>
           <div className="ai-chat-topbar-center">
-            <h2 className="ai-chat-topbar-title">{threadTitle || "AI Sohbet"}</h2>
-            <p className="ai-chat-topbar-sub">
-              ChatGPT tarzı sohbet · geçmiş konuşmalar · dosya ekle
-            </p>
+            <span className="sec-eyebrow"><Icon name="chat" size={13} /> Yapay zekâ · Sohbet</span>
+            <h2 className="ai-chat-topbar-title">{threadTitle || "Wordy ile sohbet"}</h2>
           </div>
           <div className="ai-chat-topbar-actions">
             {typeof onGoWriting === "function" ? (
               <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact" onClick={onGoWriting}>
-                ✍️ Yazım
+                <Icon name="pen" size={15} /> <span>Yazma</span>
               </button>
             ) : null}
             <button
@@ -788,13 +789,13 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
               disabled={!messages.some((m) => m.role === "assistant")}
               title="Son yanıtı PDF olarak indir"
             >
-              📄 PDF
+              <Icon name="doc" size={15} /> <span>PDF</span>
             </button>
-            <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact" onClick={renameThread}>
-              ✎ Ad
+            <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact" onClick={renameThread} title="Sohbetin adını değiştir">
+              <Icon name="sliders" size={15} /> <span>Adlandır</span>
             </button>
-            <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact" onClick={() => loadThreads()} disabled={loadingThreads || busy}>
-              ↻
+            <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact" onClick={() => loadThreads()} disabled={loadingThreads || busy} aria-label="Yenile" title="Yenile">
+              <Icon name="repeat" size={15} />
             </button>
             <button type="button" className="ai-chat-link-btn ai-chat-link-btn--compact ai-chat-link-btn--danger" onClick={deleteCurrentThread} disabled={busy || !activeThreadId}>
               Sil
@@ -809,13 +810,13 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
             <span className="ai-badge ai-badge--free">Kilitli</span>
           )}
           <span className="ai-hint-inline">
-            Premium veya AI+ gerekir. Sohbetler sunucuda saklanır; profil özeti ile kişiselleşir.
+            {canChat ? "Wordy seni tanır: yanıtlar çalışma geçmişine göre kişiselleşir." : "Sohbet Premium veya AI+ ile açılır."}
           </span>
         </div>
 
         {!token && (
           <div className="ai-error" role="alert">
-            Sohbet için giriş yapmalısın.
+            Sohbet etmek için giriş yap.
           </div>
         )}
 
@@ -889,7 +890,7 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                         <div className="ai-chat-file-chips">
                           {m.files.map((f, i) => (
                             <span key={`${f.name}-${i}`} className="ai-chat-file-chip">
-                              📎 {f.name}
+                              <Icon name="link" size={13} /> {f.name}
                             </span>
                           ))}
                         </div>
@@ -945,7 +946,7 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                 <div className="ai-chat-pending-files">
                   {pendingImages.map((f) => (
                     <span key={f.id} className="ai-chat-pending-chip ai-chat-pending-chip--img">
-                      🖼 {f.name}
+                      <Icon name="palette" size={13} /> {f.name}
                       <button type="button" aria-label="Kaldır" onClick={() => removePendingImage(f.id)}>
                         ×
                       </button>
@@ -969,25 +970,25 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                   disabled={busy || pendingFiles.length + pendingImages.length >= MAX_PENDING_FILES}
                   onClick={() => fileInputRef.current?.click()}
                   title="Dosya ekle (metin, PDF, görsel)"
+                  aria-label="Dosya ekle"
                 >
-                  +
+                  <Icon name="link" size={18} />
                 </button>
                 <textarea
                   className="ai-chat-input ai-chat-input--grow"
                   rows={3}
-                  placeholder="Mesajını yaz… (Enter gönderir, Shift+Enter satır). Soldan dosya ekleyebilirsin."
+                  placeholder="Wordy'ye yaz… (Enter gönderir, Shift+Enter yeni satır)"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={onKeyDown}
                   disabled={busy}
                 />
                 <button type="button" className="ai-btn-primary ai-chat-send-btn" onClick={send} disabled={busy || (!input.trim() && pendingFiles.length === 0)}>
-                  {busy ? "…" : "Gönder"}
+                  {busy ? "…" : <><span>Gönder</span> <Icon name="arrowRight" size={16} /></>}
                 </button>
               </div>
               <div className="ai-chat-compose-meta">
-                <span className="ai-char-count">Karakter sınırı yok · Enter gönderir</span>
-                <span className="ai-char-count">En fazla {MAX_PENDING_FILES} ek · PDF metni otomatik çıkarılır</span>
+                <span className="ai-char-count">En fazla {MAX_PENDING_FILES} ek · PDF metni otomatik okunur</span>
                 <button
                   type="button"
                   className="ai-chat-mini-action"
