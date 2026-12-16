@@ -6,6 +6,28 @@ const { createFailoverAiProvider } = require("./failoverAiProvider");
 const metrics = require("./aiProviderMetrics");
 
 const DEFAULT_GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1";
+const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
+const DEFAULT_NVIDIA_MODEL = "moonshotai/kimi-k3.1-pro";
+
+// ─── NVIDIA (build.nvidia.com, OpenAI uyumlu) ──────────────────────────────
+function getNvidiaKey() {
+  return String(process.env.NVIDIA_API_KEY || "").trim();
+}
+
+function getNvidiaModel() {
+  return String(process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL).trim();
+}
+
+/** NVIDIA anahtarı tanımlıysa her kullanıcı için ilk denenen sağlayıcı. */
+function buildNvidiaLeg() {
+  const key = getNvidiaKey();
+  if (!key) return null;
+  return {
+    id: "nvidia",
+    client: createAiGatewayFetchProvider({ apiKey: key, baseURL: NVIDIA_BASE }),
+    model: getNvidiaModel(),
+  };
+}
 
 function normalizeAnthropicApiKey(raw) {
   let s = String(raw || "").trim();
@@ -167,6 +189,8 @@ function createStandardAiRuntime() {
   const gatewayKey = getGatewayKey();
   const geminiFlashLegs = buildGeminiFlashLegs();
   const legs = [];
+  const nvidiaLeg = buildNvidiaLeg();
+  if (nvidiaLeg) legs.push(nvidiaLeg);
 
   if (groqKey) legs.push({ id: "groq", client: createOpenAiChatProvider({ apiKey: groqKey }), model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile") });
   if (gatewayKey) legs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
@@ -201,13 +225,21 @@ function createPremiumAiRuntime() {
   if (gatewayKey) standardLegs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
   for (const gl of geminiFlashLegs) standardLegs.push(gl);
 
-  const legs = [proLeg, ...standardLegs];
+  const nvidiaLeg = buildNvidiaLeg();
+  const legs = nvidiaLeg ? [nvidiaLeg, proLeg, ...standardLegs] : [proLeg, ...standardLegs];
   const legIds = legs.map((l) => l.id);
-  metrics.initAiMetricsMeta({ legIds, failoverPrimary: "gemini_pro", runtimeName: "premium_gemini_pro" });
-  return { provider: createFailoverAiProvider(legs, { primary: "gemini_pro" }), name: "premium_gemini_pro" };
+  if (legs.length === 1) {
+    metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
+    return { provider: legs[0].client, name: legIds[0] };
+  }
+  metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: "premium_gemini_pro" });
+  return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: "premium_gemini_pro" };
 }
 
 function getAiModel(providerName) {
+  if (providerName === "nvidia") {
+    return getNvidiaModel();
+  }
   if (providerName === "groq") {
     return String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile");
   }
@@ -245,6 +277,16 @@ function formatAiError(err, providerName) {
     }
     if (status === 401 || status === 403) {
       return { http: 502, code: "ai_failover_auth", message: "AI anahtarlarından biri geçersiz olabilir. Groq ve AI Gateway anahtarlarını kontrol et." };
+    }
+    return { http: status && status >= 400 && status < 600 ? status : 500, code: "ai_error", message: msg || "AI hatası" };
+  }
+
+  if (providerName === "nvidia") {
+    if (status === 401 || status === 403) {
+      return { http: 502, code: "nvidia_auth_invalid", message: "NVIDIA API anahtarı geçersiz. build.nvidia.com üzerinden yeni anahtar oluştur ve Railway'de NVIDIA_API_KEY değerini güncelle." };
+    }
+    if (status === 429) {
+      return { http: 429, code: "nvidia_rate_limit", message: "NVIDIA hız limiti aşıldı. Biraz sonra tekrar dene." };
     }
     return { http: status && status >= 400 && status < 600 ? status : 500, code: "ai_error", message: msg || "AI hatası" };
   }
@@ -292,6 +334,7 @@ function formatAiError(err, providerName) {
 
 function getAiAdminSnapshot() {
   return metrics.getAiAdminSnapshot({
+    nvidia: getNvidiaModel(),
     groq: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
     ai_gateway: getGatewayModel(),
     anthropic: String(process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022"),
