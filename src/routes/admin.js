@@ -2,7 +2,8 @@ const express = require('express');
 const os = require('os');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { User, Word, WordStat, Classroom, ClassMembership, BADGES } = require('../models');
+const { User, Word, WordStat, Classroom, ClassMembership, BADGES, ProgressEvent, AiLog } = require('../models');
+const { TZ, lastDayKeys, fillDays, clampDays } = require('../lib/adminInsights');
 const { requireAdmin } = require('../middleware/auth');
 const { isPremiumUser, hasUnlimitedAiMode } = require('../lib/premium');
 const { pushAdminError, adminErrorLog } = require('../state');
@@ -600,6 +601,109 @@ router.put('/admin/users/:id/premium', requireAdmin, async (req, res) => {
   } catch (e) {
     pushAdminError(e.message, { path: 'admin/users/:id/premium' });
     res.status(400).json({ error: e.message });
+  }
+});
+
+// Genel bakış: günlük kayıt, aktif kullanıcı, cevap ve AI kullanımı (yalnızca okuma)
+router.get('/admin/insights', requireAdmin, async (req, res) => {
+  try {
+    const days = clampDays(req.query.days);
+    const now = new Date();
+    const since = new Date(now.getTime() - days * 86400000);
+    const since7 = new Date(now.getTime() - 7 * 86400000);
+    const since30 = new Date(now.getTime() - 30 * 86400000);
+    const keys = lastDayKeys(days, now);
+    const dayOf = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: field, timezone: TZ } });
+    const opt = { maxTimeMS: 8000 };
+    const distinctUsers = (from) =>
+      ProgressEvent.aggregate([
+        { $match: { ts: { $gte: from } } },
+        { $group: { _id: '$userId' } },
+        { $count: 'n' }
+      ]).option(opt).then((r) => r?.[0]?.n || 0);
+
+    const [signups, answers, ai, aiModes, modules, topRaw, wau, mau, roles, newUsers7, newUsers30, totalAi] = await Promise.all([
+      User.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: dayOf('$createdAt'), signups: { $sum: 1 } } }
+      ]).option(opt),
+      ProgressEvent.aggregate([
+        { $match: { ts: { $gte: since } } },
+        { $group: { _id: { d: dayOf('$ts'), u: '$userId' }, known: { $sum: '$deltaKnown' }, unknown: { $sum: '$deltaUnknown' } } },
+        { $group: { _id: '$_id.d', activeUsers: { $sum: 1 }, known: { $sum: '$known' }, unknown: { $sum: '$unknown' } } }
+      ]).option(opt),
+      AiLog.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: dayOf('$createdAt'), ai: { $sum: 1 } } }
+      ]).option(opt),
+      AiLog.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: '$mode', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 8 }
+      ]).option(opt),
+      ProgressEvent.aggregate([
+        { $match: { ts: { $gte: since } } },
+        { $group: { _id: '$module', answers: { $sum: { $add: ['$deltaKnown', '$deltaUnknown'] } }, known: { $sum: '$deltaKnown' } } },
+        { $sort: { answers: -1 } },
+        { $limit: 8 }
+      ]).option(opt),
+      ProgressEvent.aggregate([
+        { $match: { ts: { $gte: since7 } } },
+        { $group: { _id: '$userId', answers: { $sum: { $add: ['$deltaKnown', '$deltaUnknown'] } }, known: { $sum: '$deltaKnown' } } },
+        { $sort: { answers: -1 } },
+        { $limit: 10 }
+      ]).option(opt),
+      distinctUsers(since7),
+      distinctUsers(since30),
+      User.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]).option(opt),
+      User.countDocuments({ createdAt: { $gte: since7 } }),
+      User.countDocuments({ createdAt: { $gte: since30 } }),
+      AiLog.countDocuments({ createdAt: { $gte: since7 } })
+    ]);
+
+    const ids = topRaw.map((t) => t._id).filter(Boolean);
+    const people = ids.length
+      ? await User.find({ _id: { $in: ids } }).select('username nickname avatar streak').lean()
+      : [];
+    const byId = new Map(people.map((u) => [String(u._id), u]));
+    const topLearners = topRaw
+      .map((t) => {
+        const u = byId.get(String(t._id));
+        if (!u) return null;
+        return { username: u.username, nickname: u.nickname || '', avatar: u.avatar || '', streak: u.streak || 0, answers: t.answers, known: t.known };
+      })
+      .filter(Boolean);
+
+    const series = fillDays(signups, keys, ['signups']).map((row, i) => ({
+      ...row,
+      ...fillDays(answers, keys, ['activeUsers', 'known', 'unknown'])[i],
+      ...fillDays(ai, keys, ['ai'])[i]
+    }));
+    const today = series[series.length - 1] || { activeUsers: 0, signups: 0, known: 0, unknown: 0, ai: 0 };
+
+    res.json({
+      ok: true,
+      days,
+      timezone: TZ,
+      series,
+      today,
+      totals: {
+        activeToday: today.activeUsers,
+        active7: wau,
+        active30: mau,
+        newUsers7,
+        newUsers30,
+        ai7: totalAi
+      },
+      roles: Object.fromEntries((roles || []).map((r) => [r._id || 'student', r.count])),
+      modules: modules.map((m) => ({ module: m._id || 'diğer', answers: m.answers, known: m.known })),
+      aiModes: aiModes.map((m) => ({ mode: m._id || 'diğer', count: m.count })),
+      topLearners
+    });
+  } catch (e) {
+    pushAdminError(e.message, { path: 'admin/insights' });
+    res.status(500).json({ error: e.message });
   }
 });
 
