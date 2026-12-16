@@ -333,8 +333,9 @@
   background: var(--wb-success);
 }
 
+/* Tekrar edilecekler sakin mavi: cevap geri bildirimiyle aynı renk */
 .prof-split .is-bad {
-  background: var(--wb-danger);
+  background: #7aa2f7;
   opacity: 0.75;
 }
 
@@ -902,4 +903,8 @@
   .prof-empty {
     padding: 22px;
   }
+}
+
+.prof-split-legend .dot--bad {
+  background: #7aa2f7;
 }
