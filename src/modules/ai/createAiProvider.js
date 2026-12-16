@@ -35,7 +35,13 @@ function nvidiaLegId(i) {
 function buildNvidiaLegs() {
   const key = getNvidiaKey();
   if (!key) return [];
-  const client = createAiGatewayFetchProvider({ apiKey: key, baseURL: NVIDIA_BASE });
+  // Düşünen (reasoning) modeller cevaptan önce uzun süre içten düşünür ve kullanıcı
+  // bu sürede boş ekran görür. Sohbet için düşünme kapatılır.
+  const client = createAiGatewayFetchProvider({
+    apiKey: key,
+    baseURL: NVIDIA_BASE,
+    extraBody: { chat_template_kwargs: { enable_thinking: false, thinking: false } },
+  });
   return getNvidiaModels().map((model, i) => ({ id: nvidiaLegId(i), client, model }));
 }
 

@@ -24,6 +24,7 @@ function ensureLeg(id) {
       requestsOk: 0,
       limitRemaining: null,
       limitReset: null,
+      lastLatencyMs: null,
     });
   }
   return legs.get(k);
@@ -43,9 +44,10 @@ function parseRetryAfterMs(err) {
   return n * 1000;
 }
 
-function recordSuccess(id, headers) {
+function recordSuccess(id, headers, latencyMs) {
   const s = ensureLeg(id);
   const now = Date.now();
+  if (Number.isFinite(latencyMs)) s.lastLatencyMs = Math.round(latencyMs);
   s.lastSuccessAt = now;
   s.requestsOk += 1;
   s.rateLimitedUntil = 0;
@@ -113,6 +115,7 @@ function getAiAdminSnapshot(envModels) {
       rateLimitedUntil: s.rateLimitedUntil || 0,
       rateLimitedRemainingMs: rlMs,
       requestsOk: s.requestsOk,
+      lastLatencyMs: s.lastLatencyMs,
       limitRemaining: s.limitRemaining,
       limitReset: s.limitReset,
       status,

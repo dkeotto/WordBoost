@@ -16,9 +16,32 @@ function toOpenAiMessages(system, messages) {
   return out;
 }
 
-function createAiGatewayFetchProvider({ apiKey, baseURL }) {
+/**
+ * extraBody: istek gövdesine eklenecek alanlar (ör. NVIDIA'da düşünme modunu kapatmak).
+ * Sağlayıcı bunları reddederse (400) istek bir kez ek alanlar olmadan tekrarlanır
+ * ve bu sağlayıcı için bir daha gönderilmez.
+ */
+function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
   const key = String(apiKey || "").trim();
   const base = String(baseURL || "").replace(/\/$/, "");
+  let extra = extraBody && typeof extraBody === "object" ? extraBody : null;
+
+  async function post(url, body) {
+    const send = (b) =>
+      fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(b),
+      });
+    if (!extra) return send(body);
+    const res = await send({ ...body, ...extra });
+    if (res.status !== 400) return res;
+    extra = null;
+    return send(body);
+  }
 
   function assertReady() {
     if (!key || !base) {
@@ -32,18 +55,11 @@ function createAiGatewayFetchProvider({ apiKey, baseURL }) {
     assertReady();
     const { model, max_tokens, temperature, system, messages } = params;
     const url = `${base}/chat/completions`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        messages: toOpenAiMessages(system, messages),
-        max_tokens: max_tokens ?? 1024,
-        temperature: temperature ?? 0.7,
-      }),
+    const res = await post(url, {
+      model,
+      messages: toOpenAiMessages(system, messages),
+      max_tokens: max_tokens ?? 1024,
+      temperature: temperature ?? 0.7,
     });
     const textBody = await res.text();
     let json = {};
@@ -77,19 +93,12 @@ function createAiGatewayFetchProvider({ apiKey, baseURL }) {
     assertReady();
     const { model, max_tokens, temperature, system, messages } = params;
     const url = `${base}/chat/completions`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        messages: toOpenAiMessages(system, messages),
-        max_tokens: max_tokens ?? 1024,
-        temperature: temperature ?? 0.7,
-        stream: true,
-      }),
+    const res = await post(url, {
+      model,
+      messages: toOpenAiMessages(system, messages),
+      max_tokens: max_tokens ?? 1024,
+      temperature: temperature ?? 0.7,
+      stream: true,
     });
 
     if (!res.ok) {
@@ -117,7 +126,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL }) {
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-        buf += decoder.decode(value, { stream: true });
+        buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
         const parts = buf.split("\n\n");
         buf = parts.pop() || "";
         for (const block of parts) {
