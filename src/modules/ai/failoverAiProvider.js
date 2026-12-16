@@ -49,13 +49,15 @@ function createFailoverAiProvider(legs, opts = {}) {
     const order = orderedLegs();
     let lastErr = null;
     for (const leg of order) {
+      const startedAt = Date.now();
       try {
         const resp = await leg.client.createMessage({ ...params, model: leg.model });
+        const took = Date.now() - startedAt;
         try {
           const h = resp?._wbResponseHeaders;
-          metrics.recordSuccess(leg.id, h || null);
+          metrics.recordSuccess(leg.id, h || null, took);
         } catch (_) {
-          metrics.recordSuccess(leg.id, null);
+          metrics.recordSuccess(leg.id, null, took);
         }
         return { ...resp, wbLog: { provider: leg.id, model: leg.model } };
       } catch (e) {
@@ -80,15 +82,19 @@ function createFailoverAiProvider(legs, opts = {}) {
     const order = orderedLegs();
     let lastErr = null;
     for (const leg of order) {
+      const startedAt = Date.now();
       try {
         const inner = await leg.client.createMessageStream({ ...params, model: leg.model });
         const wbStreamMeta = { provider: leg.id, model: leg.model };
         async function* gen() {
+          // Kullanıcının beklediği süre: ilk metin parçası gelene kadar geçen zaman.
+          let firstTextMs = null;
           try {
             for await (const ev of inner) {
+              if (firstTextMs == null && ev?.type === "content_block_delta") firstTextMs = Date.now() - startedAt;
               yield ev;
             }
-            metrics.recordSuccess(leg.id, null);
+            metrics.recordSuccess(leg.id, null, firstTextMs ?? Date.now() - startedAt);
           } catch (e) {
             if (isRetryableRateLimit(e)) metrics.recordRateLimit(leg.id, e);
             else metrics.recordError(leg.id, e);

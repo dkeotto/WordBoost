@@ -934,6 +934,11 @@ export default function AdminPanel({ setCurrentView }) {
                     Son başarı: {new Date(leg.lastSuccessAt).toLocaleString("tr-TR")}
                   </div>
                 )}
+                {Number.isFinite(leg.lastLatencyMs) && (
+                  <div className="admin-ai-leg__muted">
+                    İlk yazının gelme süresi: <strong>{(leg.lastLatencyMs / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn</strong>
+                  </div>
+                )}
                 {leg.lastErrorAt && leg.lastErrorMessage && (
                   <div className="admin-ai-leg__err">
                     Son hata ({new Date(leg.lastErrorAt).toLocaleString("tr-TR")}): {leg.lastErrorMessage}
