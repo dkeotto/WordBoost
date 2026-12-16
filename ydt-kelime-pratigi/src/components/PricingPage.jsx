@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import "./LegalPages.css";
+import Icon from "./Icon";
+import { SecHeader } from "./sections/SecParts";
+import "./sections/sections.css";
+import "./sections/screens.css";
 import { isBillingManual } from "../utils/billingMode";
 import { readResponseJson } from "../utils/httpJson";
 import { apiUrl } from "../utils/apiUrl";
@@ -9,32 +12,39 @@ import {
   plansForManualMode,
   resolveDisplayPriceForPlan,
 } from "../utils/planPresentation";
-import PlanContactPanel from "./PlanContactPanel";
 import { formatPremiumUntilTr, isUserPremium } from "../utils/premiumDisplay";
 
-function PlanCard({ plan, user, onGoPremium, showCta }) {
+const PLAN_ICON = { premium: "crown", aiPlus: "sparkle", classroom: "school" };
+
+/** Özellik satırının başındaki emoji ve işaretleri atar. */
+const cleanFeature = (f) => String(f || "").replace(/^[^\p{L}\p{N}]+/u, "");
+
+function PlanCard({ plan, user, onGoPremium, showCta, active }) {
+  const price = resolveDisplayPriceForPlan(plan);
+  const featured = plan.tier === "premium";
   return (
-    <article className="pricing-card pricing-card--detailed">
-      <div className="pricing-card-head">
-        <h2>{plan.label}</h2>
-        <p className="pricing-price-line" role="status">
-          {resolveDisplayPriceForPlan(plan)}
-        </p>
+    <article className={`price-card${featured ? " is-featured" : ""}`}>
+      <div className="price-card-top">
+        <span className="price-icon"><Icon name={PLAN_ICON[plan.tier] || "star"} size={20} /></span>
+        {featured && <span className="sec-tag price-flag">En kapsamlı</span>}
+        {active && <span className="sec-tag price-flag is-on"><Icon name="check" size={12} /> Hesabında açık</span>}
       </div>
-      {plan.description ? <p className="pricing-desc">{plan.description}</p> : null}
+      <h2>{plan.label}</h2>
+      <p className={`price-amount${price.length > 14 ? " is-long" : ""}`} role="status">{price}</p>
+      {plan.description ? <p className="price-desc">{plan.description}</p> : null}
       {Array.isArray(plan.features) && plan.features.length > 0 ? (
-        <ul>
-          {plan.features.map((f, i) => (
-            <li key={i}>{f}</li>
+        <ul className="price-features">
+          {plan.features.map((f, k) => (
+            <li key={k}><Icon name="check" size={15} /> <span>{cleanFeature(f)}</span></li>
           ))}
         </ul>
       ) : null}
       {showCta && user?.token && typeof onGoPremium === "function" ? (
-        <button type="button" className="pricing-cta" onClick={onGoPremium}>
+        <button type="button" className={`sec-btn sec-btn--block${featured ? " sec-btn--primary" : ""}`} onClick={onGoPremium}>
           Satın al / yükselt
         </button>
       ) : null}
-      {showCta && !user?.token ? <p className="legal-note">Satın almak veya Paddle ile ödemek için giriş yap.</p> : null}
+      {showCta && !user?.token ? <p className="sec-muted price-note">Satın almak için giriş yap.</p> : null}
     </article>
   );
 }
@@ -98,76 +108,47 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
   const aiPlusLive =
     billingStatus != null ? billingStatus.hasAiPlus : Boolean(user?.entitlements?.aiPlus);
 
+  const contactHref = `mailto:${salesEmail}?subject=${encodeURIComponent("WordBoost — paket / fiyat sorusu")}`;
+
   return (
-    <div className="legal-page legal-page--pricing">
-      <button type="button" className="legal-back" onClick={onBack}>
-        ← Uygulamaya dön
-      </button>
+    <div className="sec-page price-page">
+      <SecHeader
+        eyebrow="Planlar"
+        icon="crown"
+        title="Daha hızlı ilerlemek için"
+        sub={manual
+          ? "Paketler aşağıda. Satın almak ya da okulun için teklif almak istersen bize yaz."
+          : "Ödeme Paddle üzerinden güvenle yapılır. Kurumsal ve özel durumlar için bize yazabilirsin."}
+        actions={
+          <button type="button" className="sec-btn sec-btn--ghost" onClick={onBack}>
+            <Icon name="chevronLeft" size={16} /> Uygulamaya dön
+          </button>
+        }
+      />
 
       {user?.token ? (
-        <section
-          className={`pricing-account-status ${premiumLive ? "pricing-account-status--premium" : "pricing-account-status--free"}`}
-          aria-label="Hesap üyelik durumu"
-        >
+        <section className={`sec-card price-status${premiumLive ? " is-premium" : ""}`} aria-label="Hesap üyelik durumu">
+          <span className="price-icon"><Icon name={premiumLive ? "crown" : "user"} size={20} /></span>
           {billingLoading && billingStatus == null ? (
-            <p className="pricing-account-status__line">Üyelik bilgisi yükleniyor…</p>
+            <p className="sec-muted">Üyelik bilgisi yükleniyor…</p>
           ) : (
-            <>
-              <p className="pricing-account-status__title">
-                {premiumLive ? "Premium üyeliğin aktif" : "Ücretsiz hesap"}
+            <div>
+              <strong>{premiumLive ? "Premium üyeliğin aktif" : "Ücretsiz hesap"}</strong>
+              <p className="sec-muted">
+                {premiumLive
+                  ? (premiumUntilLive ? <>Bitiş: <b>{formatPremiumUntilTr(premiumUntilLive)}</b></> : "Süresiz premium.")
+                  : "Aşağıdaki paketlerden birini seçerek yükseltebilirsin."}
+                {aiPlusLive ? <> · <b>AI+</b> erişimin açık.</> : null}
               </p>
-              {premiumLive && premiumUntilLive ? (
-                <p className="pricing-account-status__line">
-                  Bitiş: <strong>{formatPremiumUntilTr(premiumUntilLive)}</strong>
-                </p>
-              ) : null}
-              {premiumLive && !premiumUntilLive ? (
-                <p className="pricing-account-status__line">Süresiz veya yönetici atamalı premium.</p>
-              ) : null}
-              {!premiumLive ? (
-                <p className="pricing-account-status__line pricing-account-status__muted">
-                  Aşağıdaki paketlerden birini seçerek veya iletişimden yükseltebilirsin.
-                </p>
-              ) : null}
-              {aiPlusLive ? (
-                <p className="pricing-account-status__line pricing-account-status--aiplus">
-                  <strong>AI+</strong> (tek seferlik) erişimin açık.
-                </p>
-              ) : null}
-            </>
+            </div>
           )}
         </section>
       ) : null}
 
-      <header className="legal-header">
-        <h1>Planlar ve fiyatlandırma</h1>
-        <p className="legal-lead">
-          {manual ? (
-            <>
-              WordBoost: kelime pratiği, AI yazım ve sınıf özellikleri. Aşağıda paket özetleri yer alır;{" "}
-              <strong>satın alım ve kurumsal teklif için iletişime geçebilirsin.</strong> Premium hesaplar ayrıca
-              yönetici tarafından atanabilir.
-            </>
-          ) : (
-            <>
-              Paket adı, kısa açıklama ve fiyat bilgisi özet olarak listelenir. Ödeme güvenli şekilde{" "}
-              <strong>Paddle</strong> üzerinden yapılabilir; kurumsal veya özel durumlar için iletişim bölümünü kullan.
-            </>
-          )}
-        </p>
-      </header>
+      {!manual && err && <div className="sec-verdict is-bad" role="alert"><p>{err}</p></div>}
+      {!manual && plans.length === 0 && !err && <p className="sec-muted">Planlar yükleniyor…</p>}
 
-      <section className="legal-section" aria-labelledby="plans-overview-title">
-        <h2 id="plans-overview-title">Paketler</h2>
-      </section>
-
-      {!manual && err && <p className="legal-note legal-note--warn">{err}</p>}
-
-      {!manual && plans.length === 0 && !err && (
-        <p className="legal-note">Planlar yükleniyor…</p>
-      )}
-
-      <div className="pricing-grid pricing-grid--spacious">
+      <div className="price-grid">
         {displayPlans.map((p) => (
           <PlanCard
             key={p.tier}
@@ -175,23 +156,21 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
             user={user}
             onGoPremium={onGoPremium}
             showCta={showPaddleCta}
+            active={(p.tier === "premium" && premiumLive) || (p.tier === "aiPlus" && (aiPlusLive || premiumLive))}
           />
         ))}
       </div>
 
-      <p className="pricing-packages-email">
-        Paketler veya fiyatlar hakkında:{" "}
-        <a
-          href={`mailto:${salesEmail}?subject=${encodeURIComponent("WordBoost — paket / fiyat sorusu")}`}
-        >
-          {salesEmail}
-        </a>
-      </p>
+      <section className="sec-card price-contact" aria-labelledby="plan-contact-title">
+        <span className="price-icon"><Icon name="chat" size={20} /></span>
+        <div>
+          <h3 id="plan-contact-title">Okul, fatura ya da toplu hesap mı lazım?</h3>
+          <p className="sec-muted">Kurumsal teklif, e-Fatura, sınıf lisansı veya toplu hesap açma için yaz; birlikte uygun paketi çıkaralım.</p>
+        </div>
+        <a className="sec-btn sec-btn--primary" href={contactHref}>{salesEmail}</a>
+      </section>
 
-
-      <PlanContactPanel className="pricing-contact-panel--page" />
-
-      <footer className="legal-footer">
+      <footer className="price-foot">
         <a href="/terms">Kullanım şartları</a>
         <span aria-hidden> · </span>
         <a href="/privacy">Gizlilik</a>

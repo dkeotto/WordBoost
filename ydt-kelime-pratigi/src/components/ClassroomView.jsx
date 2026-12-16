@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { readResponseJson } from "../utils/httpJson";
+import Icon from "./Icon";
+import { SecHeader } from "./sections/SecParts";
+import "./sections/sections.css";
+import "./sections/screens.css";
 
 export default function ClassroomView({ user, setCurrentView, startCustomPractice }) {
   const token = user?.token || "";
@@ -362,416 +366,420 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   if (!token) {
     return (
-      <div className="classroom-view">
-        <h2>Classroom</h2>
-        <div className="empty-state">Sınıf sistemini kullanmak için giriş yapman gerekiyor.</div>
+      <div className="sec-page sec-page--narrow cls-page">
+        <SecHeader eyebrow="Sınıf" icon="school" title="Sınıf" sub="Öğretmenler sınıf açar ve ödev verir; öğrenciler kodla katılır." />
+        <div className="sec-empty">
+          <span className="sec-empty-icon"><Icon name="login" size={22} /></span>
+          <h3>Sınıfı kullanmak için giriş yap</h3>
+          <p>Giriş yaptıktan sonra öğretmeninin verdiği kodla sınıfına katılabilirsin.</p>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="classroom-view">
-      <h2>Classroom</h2>
-      <p className="dash-muted">
-        Rol: <strong>{role}</strong>
-      </p>
+  const selectedClass = teacherClasses.find((c) => String(c._id) === String(selectedClassId)) || null;
+  const now = new Date();
+  const activeAssignments = assignments.filter((a) => new Date(a.dueDate) > now);
+  const fmtDate = (d) => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  const fmtDateTime = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const taskLabel = (t) => (t === "speaking_practice" ? "Konuşma pratiği" : "Kelime pratiği");
+  const FEED_ICON = { assignment_complete: "target", streak: "flame", leader_board: "trophy", announcement: "info" };
+  const needClass = <p className="sec-muted">Önce bir sınıf seç.</p>;
 
-      {loading && <div className="empty-state">Yükleniyor…</div>}
-      {err && <div className="ai-error">{err}</div>}
-      {msg && <div className="admin-msg">{msg}</div>}
+  const startAssignment = (a) => {
+    if (a.taskType === "speaking_practice") return setCurrentView("speaking");
+    if (a.customDeckId) {
+      const deck = (customDecks || []).find((d) => d._id === a.customDeckId);
+      if (deck && deck.terms) return startCustomPractice(deck.terms);
+    }
+    return setCurrentView("practice");
+  };
+
+  return (
+    <div className="sec-page cls-page">
+      <SecHeader
+        eyebrow="Sınıf"
+        icon="school"
+        title={isTeacher ? "Öğretmen paneli" : "Sınıfım"}
+        sub={isTeacher
+          ? "Sınıflarını yönet, ödev ver ve öğrencilerinin nasıl ilerlediğini izle."
+          : "Ödevlerin, duyurular ve sınıfların tek yerde."}
+      />
+
+      {loading && <p className="sec-muted" role="status">Yükleniyor…</p>}
+      {err && <div className="sec-verdict is-bad" role="alert"><p>{err}</p></div>}
+      {msg && <div className="sec-verdict is-good" role="status"><p>{msg}</p></div>}
 
       {isTeacher && (
-        <div className="classroom-grid">
-          <div className="classroom-card">
-            <h3>Öğretmen Paneli</h3>
-            <label>
-              Sınıf adı
-              <input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="Örn: 11-A YDT" />
-            </label>
-            <button type="button" onClick={createClass} disabled={loading}>
-              Sınıf oluştur
-            </button>
-
-            <h4 style={{ marginTop: 14 }}>Sınıflarım</h4>
-            {teacherClasses.length === 0 ? (
-              <p className="dash-muted">Henüz sınıf yok.</p>
-            ) : (
-              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                <select value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)} style={{ flex: 1 }}>
-                  {teacherClasses.map((c) => (
-                    <option key={String(c._id)} value={String(c._id)}>
-                      {c.name} (Kod: {c.code})
-                    </option>
-                  ))}
-                </select>
-                <button type="button" onClick={deleteClass} style={{ padding: "8px 12px", background: "rgba(255,50,50,0.2)", border: "1px solid #ff3232", color: "#ff3232", fontSize: "0.85rem" }}>Sınıfı Sil</button>
-              </div>
-            )}
-
-            {selectedClassId ? (
-              <div style={{ marginTop: 12 }}>
-                <h4>CSV ile öğrenci ekle</h4>
-                <p className="dash-muted">Format: header opsiyonel. `email,username` veya sadece `email` satırları.</p>
-                <textarea
-                  value={csvText}
-                  onChange={(e) => setCsvText(e.target.value)}
-                  placeholder={"email,username\nali@example.com,ali11\nayse@example.com,"}
-                  rows={6}
-                />
-                <button type="button" onClick={importCsv} disabled={loading || !csvText.trim()}>
-                  CSV içe aktar
+        <>
+          <section className="sec-card cls-classes">
+            <div className="cls-classes-list">
+              <h2 className="sec-card-title"><Icon name="school" size={17} /> Sınıflarım</h2>
+              {teacherClasses.length === 0 ? (
+                <p className="sec-muted">Henüz sınıf yok. Sağdan ilk sınıfını oluştur.</p>
+              ) : (
+                <div className="cls-class-chips" role="group" aria-label="Sınıf seç">
+                  {teacherClasses.map((c) => {
+                    const on = String(c._id) === String(selectedClassId);
+                    return (
+                      <button
+                        key={String(c._id)}
+                        type="button"
+                        className={`cls-class-chip${on ? " is-on" : ""}`}
+                        aria-pressed={on}
+                        onClick={() => setSelectedClassId(String(c._id))}
+                      >
+                        <strong>{c.name}</strong>
+                        <em>Kod {c.code}</em>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {selectedClass && (
+                <button type="button" className="sec-btn sec-btn--ghost sec-btn--small cls-danger" onClick={deleteClass}>
+                  <Icon name="x" size={14} /> “{selectedClass.name}” sınıfını sil
                 </button>
-              </div>
-            ) : null}
-          </div>
+              )}
+            </div>
+            <div className="cls-create">
+              <label className="cls-field">
+                <span className="sec-label">Yeni sınıf</span>
+                <input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="Örn: 11-A YDT" />
+              </label>
+              <button type="button" className="sec-btn sec-btn--primary" onClick={createClass} disabled={loading || !className.trim()}>
+                Sınıf oluştur
+              </button>
+            </div>
+          </section>
 
-          <div className="classroom-card">
-            <h3>📢 Duyuru Paneli</h3>
-            {!selectedClassId ? <p className="dash-muted">Önce sınıf seçin.</p> : (
-              <>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "1rem" }}>
-                  <textarea rows={3} value={newAnnouncement} onChange={e=>setNewAnnouncement(e.target.value)} placeholder="Sınıfa bir mesaj veya duyuru yazın..." style={{ width: "100%", padding: "10px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", border: "1px solid #444", color: "#fff" }} />
-                  <button type="button" onClick={createAnnouncement} disabled={loading || !newAnnouncement.trim()}>Duyuruyu Paylaş</button>
-                </div>
-                <h4 style={{ marginTop: "10px", marginBottom: "5px" }}>Geçmiş Duyurular</h4>
-                {announcements.length === 0 ? <p className="dash-muted">Henüz duyuru yok.</p> : announcements.map(ann => (
-                  <div key={String(ann._id)} style={{ borderLeft: "4px solid #1cb0f6", padding: "12px", marginBottom: "10px", background: "rgba(255,255,255,0.02)", borderRadius: "6px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between" }}>
-                      <strong style={{ color: "#1cb0f6" }}>Öğretmen Mesajı</strong>
-                      <button onClick={()=>deleteAnnouncement(ann._id)} style={{ padding: "2px 6px", fontSize: "0.75rem", background: "rgba(255,50,50,0.2)" }}>Sil</button>
-                    </div>
-                    <p style={{ margin: "5px 0", fontSize: "0.95rem" }}>{ann.content}</p>
-                    <span style={{ fontSize: "0.75rem", color: "#888" }}>{new Date(ann.createdAt).toLocaleString("tr-TR")}</span>
+          <div className="cls-grid">
+            <section className="sec-card cls-live">
+              <span className="cls-live-icon"><Icon name="bolt" size={22} /></span>
+              <div>
+                <h2>Canlı sınıf yarışması</h2>
+                <p>Akıllı tahtada bir oda aç; öğrencilerin kodla katılsın ve aynı anda yarışın.</p>
+              </div>
+              <button type="button" className="sec-btn sec-btn--primary" onClick={() => setCurrentView("room-menu")}>
+                Oda aç <Icon name="arrowRight" size={16} />
+              </button>
+            </section>
+
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="info" size={17} /> Duyurular</h2>
+              {!selectedClassId ? needClass : (
+                <>
+                  <div className="cls-compose">
+                    <textarea rows={3} value={newAnnouncement} onChange={(e) => setNewAnnouncement(e.target.value)} placeholder="Sınıfına bir duyuru yaz…" />
+                    <button type="button" className="sec-btn sec-btn--primary sec-btn--small" onClick={createAnnouncement} disabled={loading || !newAnnouncement.trim()}>
+                      Paylaş
+                    </button>
                   </div>
-                ))}
-              </>
-            )}
-          </div>
-
-          <div className="classroom-card">
-            <h3>Sınıf Liderlik Tablosu 🏆</h3>
-            {!selectedClassId ? <p className="dash-muted">Önce sınıf seçin.</p> : leaderboard.length === 0 ? <p className="dash-muted">Sınıfta henüz öğrenci yok.</p> : (
-              <div className="classroom-table" style={{ background: "rgba(0,0,0,0.2)", borderRadius: "12px", overflow: "hidden", border: "1px solid #333" }}>
-                <div className="classroom-row head" style={{ background: "#222" }}>
-                  <span>Sıra</span>
-                  <span>Öğrenci</span>
-                  <span>Deneyim (XP)</span>
-                  <span>Doğru</span>
-                </div>
-                {leaderboard.map((s, idx) => {
-                  let rankIcon = `#${idx + 1}`;
-                  let rankColor = "#888";
-                  if (idx === 0) { rankIcon = "🥇"; rankColor = "#FFD700"; }
-                  else if (idx === 1) { rankIcon = "🥈"; rankColor = "#C0C0C0"; }
-                  else if (idx === 2) { rankIcon = "🥉"; rankColor = "#CD7F32"; }
-
-                  return (
-                    <div key={String(s._id)} className="classroom-row" style={{ borderBottom: "1px solid #333" }}>
-                      <span style={{ fontWeight: idx < 3 ? "bold" : "normal", fontSize: idx < 3 ? "1.2rem" : "1rem", color: rankColor }}>
-                        {rankIcon}
-                      </span>
-                      <span className="classroom-user" style={{ fontWeight: idx === 0 ? "bold" : "normal" }}>
-                        {s.avatar ? <img src={s.avatar} alt="avatar" style={{ border: `2px solid ${rankColor}` }} /> : null}
-                        <span>{s.username}</span>
-                      </span>
-                      <span style={{ color: "#1cb0f6", fontWeight: "bold" }}>{s.stats?.xp || 0} XP</span>
-                      <span style={{ color: "#58cc02" }}>{s.stats?.known || 0} Çözüldü</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="classroom-card" style={{ background: "linear-gradient(135deg, #FF6B6B 0%, #C83232 100%)", color: "white", padding: "20px", borderRadius: "16px", boxShadow: "0 8px 16px rgba(200, 50, 50, 0.4)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gridColumn: "1 / -1" }}>
-            <h3 style={{ margin: "0 0 10px 0", fontSize: "1.5rem" }}>🎮 Canlı Sınıf Yarışması (Kahoot Modu)</h3>
-            <p style={{ margin: "0 0 20px 0", fontSize: "0.95rem", opacity: 0.9 }}>Öğrencilerinizle akıllı tahtadan eş zamanlı, yüksek çözünürlüklü canlı kelime savaşı başlatın!</p>
-            <button onClick={() => setCurrentView('room-menu')} style={{ background: "white", color: "#C83232", padding: "12px 24px", fontSize: "1.1rem", borderRadius: "30px", border: "none", fontWeight: "bold", cursor: "pointer", boxShadow: "0 4px 6px rgba(0,0,0,0.2)" }}>🚀 Savaş Odanızı Kurun</button>
-          </div>
-
-          <div className="classroom-card">
-            <h3>Ödev / Görev Yönetimi</h3>
-            {!selectedClassId ? <p className="dash-muted">Önce sınıf seçin.</p> : (
-              <>
-                <div style={{ marginBottom: "1rem", display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <label>Başlık <input value={assignmentForm.title} onChange={e=>setAssignmentForm(f=>({...f, title: e.target.value}))} placeholder="Örn: Hafta Sonu Testi" /></label>
-                  <label>Görev Türü
-                    <select className="admin-select" value={assignmentForm.taskType} onChange={e=>setAssignmentForm(f=>({...f, taskType: e.target.value}))}>
-                      <option value="general_practice">Genel Pratik Çözme</option>
-                      <option value="speaking_practice">Speaking Pratiği</option>
-                    </select>
-                  </label>
-                  <label>Özel Deste Sınırı (Opsiyonel)
-                    <select className="admin-select" value={assignmentForm.customDeckId} onChange={e=>setAssignmentForm(f=>({...f, customDeckId: e.target.value}))}>
-                      <option value="">-- Tüm Havuzu Kullan --</option>
-                      {customDecks.map(d => <option key={String(d._id)} value={String(d._id)}>{d.name} ({d.terms?.length} kelime)</option>)}
-                    </select>
-                  </label>
-                  <label>Hedef Soru/Kelime Sayısı <input type="number" value={assignmentForm.targetCount} onChange={e=>setAssignmentForm(f=>({...f, targetCount: Number(e.target.value)}))} /></label>
-                  <label>Görev Ödülü (XP) <input type="number" value={assignmentForm.rewardXp} onChange={e=>setAssignmentForm(f=>({...f, rewardXp: Number(e.target.value)}))} /></label>
-                  <label>Son Teslim <input type="datetime-local" value={assignmentForm.dueDate} onChange={e=>setAssignmentForm(f=>({...f, dueDate: e.target.value}))} /></label>
-                  <button type="button" onClick={createAssignment} disabled={loading} style={{ marginTop: "5px" }}>Görev Ver</button>
-                </div>
-                
-                <h4 style={{ marginTop: "1rem", marginBottom: "0.5rem" }}>Verilen Görevler</h4>
-                {assignments.length === 0 ? <p className="dash-muted">Aktif görev yok.</p> : assignments.map(a => (
-                  <div key={String(a._id)} style={{ border: "1px solid #444", padding: "12px", marginBottom: "12px", borderRadius: "8px", background: "rgba(255,255,255,0.02)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <strong style={{ fontSize: "1.1rem" }}>{a.title}</strong>
-                      <button onClick={()=>deleteAssignment(a._id)} style={{ padding: "4px 8px", fontSize: "0.8rem", background: "rgba(255,50,50,0.2)" }}>İptal Et</button>
-                    </div>
-                    <p className="dash-muted" style={{ margin: "5px 0" }}>{a.taskType === "general_practice" ? "Soru Çözme" : "Speaking Pratiği"} - Hedef: {a.targetCount}</p>
-                    <p style={{ color: "#FFD700", fontWeight: "bold", fontSize: "0.9rem", margin: "2px 0 5px 0" }}>Ödül: {a.rewardXp || 50} XP ⚡</p>
-                    <p className="dash-muted">Teslim: {new Date(a.dueDate).toLocaleString("tr-TR")}</p>
-                    
-                    <div style={{ marginTop: "12px" }}>
-                      <div className="classroom-row head"><span>Öğrenci</span><span>İlerleme durumu</span></div>
-                      {(a.progressList || []).map(p => (
-                        <div key={String(p._id)} className="classroom-row">
-                          <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                            {p.studentId?.avatar ? <img src={p.studentId.avatar} alt="a" style={{ width: 24, height: 24, borderRadius: "50%" }} /> : null}
-                            {p.studentId?.username}
-                          </span>
-                          <span style={{ color: p.isCompleted ? "#58cc02" : "#ccc", fontWeight: "bold" }}>
-                            {p.progress} / {a.targetCount} {p.isCompleted ? " (Bitti) ✅" : ""}
-                          </span>
-                        </div>
+                  {announcements.length === 0 ? <p className="sec-muted">Henüz duyuru yok.</p> : (
+                    <ul className="cls-list">
+                      {announcements.map((ann) => (
+                        <li key={String(ann._id)} className="cls-note">
+                          <p>{ann.content}</p>
+                          <div className="cls-note-foot">
+                            <span>{fmtDateTime(ann.createdAt)}</span>
+                            <button type="button" className="sec-icon-btn" onClick={() => deleteAnnouncement(ann._id)} aria-label="Duyuruyu sil"><Icon name="x" size={15} /></button>
+                          </div>
+                        </li>
                       ))}
-                      {(!a.progressList || a.progressList.length === 0) && <p className="dash-muted" style={{ fontSize: "0.85rem", padding: "4px 0" }}>Henüz ilerleme kaydeden yok.</p>}
-                    </div>
-                  </div>
-                ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
 
-                <div style={{ marginTop: "2rem", padding: "16px", borderRadius: "12px", border: "1px dashed #666", background: "rgba(0,0,0,0.2)" }}>
-                  <h4>🃏 Yeni Özel Kelime Destesi Oluştur</h4>
-                  <p className="dash-muted" style={{ fontSize: "0.85rem", marginBottom: "10px" }}>Öğrencilerinize sadece kendi seçtiğiniz kelimeleri ödev vermek için buradan liste hazırlayın (Virgülle ayırın, Örn: abandon, yield, tedious).</p>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <input value={deckForm.name} onChange={e=>setDeckForm(f=>({...f, name: e.target.value}))} placeholder="Deste Adı (örn: Hafta Sonu Denemesi)" />
-                    <textarea value={deckForm.terms} onChange={e=>setDeckForm(f=>({...f, terms: e.target.value}))} placeholder="abandon, submit, alter, modify..." rows={3}></textarea>
-                    <button type="button" onClick={createCustomDeck} disabled={loading || !deckForm.name || !deckForm.terms} style={{ background: "#a855f7" }}>Desteyi Kaydet</button>
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="trophy" size={17} /> Sınıf sıralaması</h2>
+              {!selectedClassId ? needClass : leaderboard.length === 0 ? <p className="sec-muted">Sınıfta henüz öğrenci yok.</p> : (
+                <ol className="cls-rank">
+                  {leaderboard.map((s, idx) => (
+                    <li key={String(s._id)} className={idx < 3 ? `is-top is-${idx + 1}` : ""}>
+                      <span className="cls-rank-no">{idx + 1}</span>
+                      {s.avatar && /^https?:|^\//.test(s.avatar)
+                        ? <img className="sec-avatar" src={s.avatar} alt="" />
+                        : <span className="sec-avatar sec-avatar--initial" aria-hidden="true">{(s.username || "?").charAt(0).toLocaleUpperCase("tr-TR")}</span>}
+                      <span className="cls-rank-name">{s.username}</span>
+                      <span className="cls-rank-val"><b>{s.stats?.xp || 0}</b> XP</span>
+                      <span className="cls-rank-sub">{s.stats?.known || 0} doğru</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="alert" size={17} /> En çok zorlanılan kelimeler</h2>
+              {!selectedClassId ? needClass : failedWords.length === 0 ? <p className="sec-muted">Henüz yeterli veri yok.</p> : (
+                <ul className="cls-hard">
+                  {failedWords.map((fw) => {
+                    const max = failedWords[0]?.totalUnknown || 1;
+                    return (
+                      <li key={fw._id}>
+                        <span lang="en">{fw._id}</span>
+                        <span className="cls-bar"><span style={{ width: `${Math.max(6, Math.round((fw.totalUnknown / max) * 100))}%` }} /></span>
+                        <b>{fw.totalUnknown}</b>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <section className="sec-card">
+            <h2 className="sec-card-title"><Icon name="target" size={17} /> Ödevler</h2>
+            {!selectedClassId ? needClass : (
+              <div className="cls-assign">
+                <div className="cls-form">
+                  <label className="cls-field cls-field--wide">
+                    <span className="sec-label">Başlık</span>
+                    <input value={assignmentForm.title} onChange={(e) => setAssignmentForm((f) => ({ ...f, title: e.target.value }))} placeholder="Örn: Hafta sonu tekrarı" />
+                  </label>
+                  <label className="cls-field">
+                    <span className="sec-label">Tür</span>
+                    <select value={assignmentForm.taskType} onChange={(e) => setAssignmentForm((f) => ({ ...f, taskType: e.target.value }))}>
+                      <option value="general_practice">Kelime pratiği</option>
+                      <option value="speaking_practice">Konuşma pratiği</option>
+                    </select>
+                  </label>
+                  <label className="cls-field">
+                    <span className="sec-label">Kelime destesi</span>
+                    <select value={assignmentForm.customDeckId} onChange={(e) => setAssignmentForm((f) => ({ ...f, customDeckId: e.target.value }))}>
+                      <option value="">Tüm kelimeler</option>
+                      {customDecks.map((d) => <option key={String(d._id)} value={String(d._id)}>{d.name} ({d.terms?.length} kelime)</option>)}
+                    </select>
+                  </label>
+                  <label className="cls-field">
+                    <span className="sec-label">Hedef soru</span>
+                    <input type="number" min={1} value={assignmentForm.targetCount} onChange={(e) => setAssignmentForm((f) => ({ ...f, targetCount: Number(e.target.value) }))} />
+                  </label>
+                  <label className="cls-field">
+                    <span className="sec-label">Ödül (XP)</span>
+                    <input type="number" min={0} value={assignmentForm.rewardXp} onChange={(e) => setAssignmentForm((f) => ({ ...f, rewardXp: Number(e.target.value) }))} />
+                  </label>
+                  <label className="cls-field">
+                    <span className="sec-label">Son teslim</span>
+                    <input type="datetime-local" value={assignmentForm.dueDate} onChange={(e) => setAssignmentForm((f) => ({ ...f, dueDate: e.target.value }))} />
+                  </label>
+                  <button type="button" className="sec-btn sec-btn--primary" onClick={createAssignment} disabled={loading}>Ödevi ver</button>
+                </div>
+
+                <div className="cls-assign-list">
+                  {assignments.length === 0 ? <p className="sec-muted">Verilmiş ödev yok.</p> : assignments.map((a) => {
+                    const list = a.progressList || [];
+                    const doneCount = list.filter((p) => p.isCompleted).length;
+                    return (
+                      <article key={String(a._id)} className="cls-task">
+                        <div className="cls-task-head">
+                          <div>
+                            <strong>{a.title}</strong>
+                            <span className="sec-muted">{taskLabel(a.taskType)} · {a.targetCount} soru · {a.rewardXp || 50} XP · teslim {fmtDateTime(a.dueDate)}</span>
+                          </div>
+                          <button type="button" className="sec-btn sec-btn--ghost sec-btn--small cls-danger" onClick={() => deleteAssignment(a._id)}>İptal et</button>
+                        </div>
+                        {list.length === 0 ? <p className="sec-muted">Henüz başlayan öğrenci yok.</p> : (
+                          <>
+                            <span className="sec-label">{doneCount}/{list.length} öğrenci bitirdi</span>
+                            <ul className="cls-progress-list">
+                              {list.map((p) => {
+                                const pct = Math.min(100, Math.round(((p.progress || 0) / (a.targetCount || 1)) * 100));
+                                return (
+                                  <li key={String(p._id)}>
+                                    <span className="cls-rank-name">{p.studentId?.username}</span>
+                                    <span className={`cls-bar${p.isCompleted ? " is-done" : ""}`}><span style={{ width: `${pct}%` }} /></span>
+                                    <span className="cls-rank-sub">{p.progress}/{a.targetCount}{p.isCompleted ? <Icon name="check" size={13} /> : null}</span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <div className="cls-grid">
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="layers" size={17} /> Kelime desteleri</h2>
+              {!selectedClassId ? needClass : (
+                <>
+                  <p className="sec-muted">Ödevlerde yalnızca senin seçtiğin kelimeler sorulsun istersen bir deste hazırla.</p>
+                  <div className="cls-compose">
+                    <input value={deckForm.name} onChange={(e) => setDeckForm((f) => ({ ...f, name: e.target.value }))} placeholder="Deste adı (örn: 5. ünite)" />
+                    <textarea value={deckForm.terms} onChange={(e) => setDeckForm((f) => ({ ...f, terms: e.target.value }))} placeholder="abandon, submit, alter, modify…" rows={3} />
+                    <button type="button" className="sec-btn sec-btn--primary sec-btn--small" onClick={createCustomDeck} disabled={loading || !deckForm.name || !deckForm.terms}>Desteyi kaydet</button>
                   </div>
                   {customDecks.length > 0 && (
-                    <div style={{ marginTop: "1rem" }}>
-                      <h5 style={{ margin: "5px 0" }}>Hocanın Desteleri</h5>
-                      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                        {customDecks.map(d => (
-                           <div key={String(d._id)} style={{ padding: "6px 12px", background: "rgba(168,85,247,0.2)", borderRadius: "20px", display: "flex", gap: "8px", alignItems: "center", fontSize: "0.85rem" }}>
-                             <span>{d.name} ({d.terms?.length} ke.)</span>
-                             <button onClick={()=>deleteCustomDeck(d._id)} style={{ padding: "2px 5px", background: "red", border: "none", borderRadius: "50%", color: "white", cursor: "pointer" }}>x</button>
-                           </div>
-                        ))}
-                      </div>
+                    <div className="cls-decks">
+                      {customDecks.map((d) => (
+                        <span key={String(d._id)} className="cls-deck">
+                          <span>{d.name} <em>{d.terms?.length}</em></span>
+                          <button type="button" onClick={() => deleteCustomDeck(d._id)} aria-label={`${d.name} destesini sil`}><Icon name="x" size={13} /></button>
+                        </span>
+                      ))}
                     </div>
                   )}
-                </div>
-              </>
-            )}
-          </div>
+                </>
+              )}
+            </section>
 
-          <div className="classroom-card">
-            <h3>Aktivite / Progress</h3>
-            {!analytics ? (
-              <p className="dash-muted">Analiz yok.</p>
-            ) : (
-              <>
-                <p className="dash-muted">
-                  Son {analytics.daily?.length || 0} gün: toplam deneme{" "}
-                  <strong>{(analytics.daily || []).reduce((a, x) => a + (x.attempts || 0), 0)}</strong>
-                </p>
-                <div className="classroom-table">
-                  <div className="classroom-row head">
-                    <span>Gün</span>
-                    <span>Aktif</span>
-                    <span>Deneme</span>
-                    <span>Bildi</span>
-                    <span>Bilmedi</span>
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="users" size={17} /> Öğrenci ekle</h2>
+              {!selectedClassId ? needClass : (
+                <>
+                  <p className="sec-muted">Her satıra bir öğrenci: <code>e-posta,kullanıcı adı</code> ya da yalnızca <code>e-posta</code>.</p>
+                  <div className="cls-compose">
+                    <textarea value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder={"ali@example.com,ali11\nayse@example.com"} rows={5} />
+                    <button type="button" className="sec-btn sec-btn--primary sec-btn--small" onClick={importCsv} disabled={loading || !csvText.trim()}>Öğrencileri ekle</button>
                   </div>
-                  {(analytics.daily || []).slice(-14).map((d) => (
-                    <div key={d.day} className="classroom-row">
-                      <span>{d.day}</span>
-                      <span>{d.active ?? 0}</span>
-                      <span>{d.attempts ?? 0}</span>
-                      <span>{d.known ?? 0}</span>
-                      <span>{d.unknown ?? 0}</span>
+                </>
+              )}
+            </section>
+
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="chart" size={17} /> Son 14 gün</h2>
+              {!analytics ? <p className="sec-muted">Henüz analiz yok.</p> : (
+                <>
+                  <p className="sec-muted">Toplam deneme: <b>{(analytics.daily || []).reduce((s, x) => s + (x.attempts || 0), 0)}</b></p>
+                  <div className="cls-table" role="table" aria-label="Günlük etkinlik">
+                    <div className="cls-tr is-head" role="row">
+                      <span role="columnheader">Gün</span><span role="columnheader">Aktif</span><span role="columnheader">Deneme</span><span role="columnheader">Bildi</span><span role="columnheader">Bilmedi</span>
                     </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="classroom-card">
-            <h3>📊 Sınıf Zorlanma Analizi (Zayıf Halka)</h3>
-            {!selectedClassId ? <p className="dash-muted">Önce sınıf seçin.</p> : failedWords.length === 0 ? <p className="dash-muted">Yeterli veri yok.</p> : (
-              <div className="classroom-table" style={{ background: "rgba(0,0,0,0.2)", borderRadius: "12px", overflow: "hidden" }}>
-                <div className="classroom-row head" style={{ background: "#c83232", color: "white" }}>
-                  <span>Kelime</span>
-                  <span>Toplam Hata Sayısı</span>
-                </div>
-                {failedWords.map((fw, idx) => (
-                  <div key={fw._id} className="classroom-row" style={{ borderBottom: "1px solid #333" }}>
-                    <strong style={{ color: idx < 3 ? "#ff6b6b" : "#fff", fontSize: "1.1rem" }}>{fw._id}</strong>
-                    <span>{fw.totalUnknown} Kere bilemediler</span>
+                    {(analytics.daily || []).slice(-14).map((d) => (
+                      <div key={d.day} className="cls-tr" role="row">
+                        <span role="cell">{d.day}</span><span role="cell">{d.active ?? 0}</span><span role="cell">{d.attempts ?? 0}</span><span role="cell">{d.known ?? 0}</span><span role="cell">{d.unknown ?? 0}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                </>
+              )}
+            </section>
 
-          <div className="classroom-card">
-            <h3>⚡ Sınıf İçi Anlık Akış (Activity Feed)</h3>
-            {!selectedClassId ? <p className="dash-muted">Önce sınıf seçin.</p> : activityFeed.length === 0 ? <p className="dash-muted">Henüz aktivite yok.</p> : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "400px", overflowY: "auto", paddingRight: "5px" }}>
-                {activityFeed.map(log => {
-                   let icon = "🟢";
-                   if (log.type === "assignment_complete") icon = "🎯";
-                   else if (log.type === "streak") icon = "🔥";
-                   else if (log.type === "leader_board") icon = "🏆";
-                   else if (log.type === "announcement") icon = "📢";
-
-                   return (
-                     <div key={String(log._id)} style={{ display: "flex", gap: "10px", padding: "10px", background: "rgba(255,255,255,0.03)", borderRadius: "8px", borderLeft: `3px solid ${icon === "🎯" ? "#58cc02" : "#1cb0f6"}` }}>
-                        <div style={{ fontSize: "1.5rem" }}>{icon}</div>
-                        <div>
-                          <strong style={{ fontSize: "0.95rem" }}>{log.studentId ? log.studentId.username : "Öğretmen"}</strong>
-                          <p style={{ margin: "2px 0 0 0", fontSize: "0.9rem", color: "#ccc" }}>{log.content}</p>
-                          <span style={{ fontSize: "0.7rem", color: "#888" }}>{new Date(log.createdAt).toLocaleTimeString("tr-TR")}</span>
-                        </div>
-                     </div>
-                   );
-                })}
-              </div>
-            )}
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="bolt" size={17} /> Sınıf akışı</h2>
+              {!selectedClassId ? needClass : activityFeed.length === 0 ? <p className="sec-muted">Henüz etkinlik yok.</p> : (
+                <ul className="cls-feed">
+                  {activityFeed.map((log) => (
+                    <li key={String(log._id)}>
+                      <span className="cls-feed-icon"><Icon name={FEED_ICON[log.type] || "check"} size={15} /></span>
+                      <div>
+                        <strong>{log.studentId ? log.studentId.username : "Öğretmen"}</strong>
+                        <p>{log.content}</p>
+                        <span className="sec-muted">{new Date(log.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-        </div>
+        </>
       )}
 
       {isStudent && (
-        <div className="classroom-grid">
-          <div className="classroom-card">
-            <h3>Öğrenci Paneli</h3>
-            <label>
-              Sınıf kodu
-              <input value={joinCode} onChange={(e) => setJoinCode(e.target.value)} placeholder="Örn: A1B2C3" />
-            </label>
-            <button type="button" onClick={joinClass} disabled={loading}>
-              Sınıfa katıl
-            </button>
-          </div>
-
-          <div className="classroom-card">
-            <h3>📢 Sınıf Duyuruları</h3>
-            {announcements.length === 0 ? (
-              <p className="dash-muted">Şu an için sınıfında yapılmış bir duyuru yok.</p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "1rem" }}>
-                {announcements.map(ann => (
-                  <div key={String(ann._id)} style={{ borderLeft: "4px solid #1cb0f6", padding: "12px", background: "rgba(255,255,255,0.02)", borderRadius: "6px", boxShadow: "0 2px 4px rgba(0,0,0,0.2)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                      <strong style={{ color: "#1cb0f6", fontSize: "0.95rem" }}>{ann.className} - {ann.teacherId?.username}</strong>
-                      <span style={{ fontSize: "0.75rem", color: "#888" }}>{new Date(ann.createdAt).toLocaleDateString("tr-TR")}</span>
-                    </div>
-                    <p style={{ margin: "0", fontSize: "1rem", lineHeight: "1.4" }}>{ann.content}</p>
-                  </div>
-                ))}
+        <>
+          <div className="cls-grid">
+            <section className="sec-card">
+              <h2 className="sec-card-title"><Icon name="link" size={17} /> Sınıfa katıl</h2>
+              <p className="sec-muted">Öğretmeninin verdiği kodu yaz.</p>
+              <div className="cls-join">
+                <input className="room-code-input" value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="Örn: A1B2C3" aria-label="Sınıf kodu" />
+                <button type="button" className="sec-btn sec-btn--primary" onClick={joinClass} disabled={loading || !joinCode.trim()}>Katıl</button>
               </div>
-            )}
+              {myClasses.length > 0 && (
+                <>
+                  <span className="sec-label cls-mt">Sınıfların</span>
+                  <div className="cls-class-chips">
+                    {myClasses.map((c) => (
+                      <span key={String(c.id)} className="cls-class-chip is-static"><strong>{c.name}</strong><em>Kod {c.code}</em></span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+
+            <section className="sec-card cls-live">
+              <span className="cls-live-icon"><Icon name="bolt" size={22} /></span>
+              <div>
+                <h2>Sınıf yarışması</h2>
+                <p>Öğretmenin bir oda açtıysa koduyla katıl ve sınıfınla yarış.</p>
+              </div>
+              <button type="button" className="sec-btn sec-btn--primary" onClick={() => setCurrentView("room-menu")}>
+                Odaya katıl <Icon name="arrowRight" size={16} />
+              </button>
+            </section>
           </div>
 
-          <div className="classroom-card" style={{ background: "linear-gradient(135deg, #1CB0F6 0%, #1480B5 100%)", color: "white", padding: "20px", borderRadius: "16px", boxShadow: "0 8px 16px rgba(28, 176, 246, 0.4)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gridColumn: "1 / -1" }}>
-             <h3 style={{ margin: "0 0 10px 0", fontSize: "1.5rem" }}>🎮 Sınıf Savaşlarına Katıl!</h3>
-             <p style={{ margin: "0 0 20px 0", fontSize: "0.95rem", opacity: 0.9 }}>Öğretmeninin başlattığı odaya girip şampiyonluğunu kanıtla!</p>
-             <button onClick={() => setCurrentView('room-menu')} style={{ background: "white", color: "#1480B5", padding: "12px 24px", fontSize: "1.1rem", borderRadius: "30px", border: "none", fontWeight: "bold", cursor: "pointer", boxShadow: "0 4px 6px rgba(0,0,0,0.2)" }}>🚀 Savaş Arenasına Bağlan</button>
-          </div>
-
-          <div className="classroom-card">
-            <h3>Aktif Görevlerim</h3>
-            {assignments.filter(a => new Date(a.dueDate) > new Date()).length === 0 ? (
-              <p className="dash-muted">Harika! Şu an bekleyen bir ödevin yok.</p>
+          <section className="sec-card">
+            <h2 className="sec-card-title"><Icon name="target" size={17} /> Ödevlerim <em className="room-count">{activeAssignments.length}</em></h2>
+            {activeAssignments.length === 0 ? (
+              <p className="sec-muted">Bekleyen ödevin yok. Serbest çalışmaya devam edebilirsin.</p>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "15px", marginTop: "1rem" }}>
-                {assignments.filter(a => new Date(a.dueDate) > new Date()).map(a => {
+              <div className="cls-my-tasks">
+                {activeAssignments.map((a) => {
                   const prog = a.progress?.progress || 0;
-                  const pct = Math.min(100, Math.round((prog / a.targetCount) * 100));
+                  const done = !!a.progress?.isCompleted;
+                  const pct = Math.min(100, Math.round((prog / (a.targetCount || 1)) * 100));
                   return (
-                    <div key={String(a._id)} style={{ border: "2px solid #333", padding: "16px", borderRadius: "16px", background: "var(--bg-card)", boxShadow: "0 4px 6px rgba(0,0,0,0.3)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                        <strong style={{ fontSize: "1.1rem", color: "#fff" }}>{a.title}</strong>
-                        <span style={{ fontSize: "0.85rem", color: "#888", display: "flex", alignItems: "center" }}>{a.className}</span>
+                    <article key={String(a._id)} className={`cls-task${done ? " is-done" : ""}`}>
+                      <div className="cls-task-head">
+                        <div>
+                          <strong>{a.title}</strong>
+                          <span className="sec-muted">{a.className} · {taskLabel(a.taskType)} · teslim {fmtDate(a.dueDate)}</span>
+                        </div>
+                        <span className="sec-tag">{a.rewardXp || 50} XP</span>
                       </div>
-                      <p className="dash-muted" style={{ margin: "0 0 5px 0", fontSize: "0.9rem" }}>
-                        {a.taskType === "general_practice" ? "🎯 Çoktan Seçmeli Kelime Çöz" : "🎙️ Telaffuz Macerası"} — Bitiş: {new Date(a.dueDate).toLocaleDateString("tr-TR")}
-                      </p>
-                      <p style={{ color: "#FFD700", fontWeight: "bold", fontSize: "0.95rem", margin: "0 0 16px 0" }}>
-                        Ödül: {a.rewardXp || 50} Deneyim Puanı (XP) ⚡
-                      </p>
-                      
-                      <div style={{ position: "relative", height: "26px", background: "#222", borderRadius: "13px", overflow: "hidden", border: "1px solid #444" }}>
-                        <div style={{ position: "absolute", top: 0, left: 0, height: "100%", width: `${pct}%`, background: a.progress?.isCompleted ? "#58cc02" : "linear-gradient(90deg, #1cb0f6, #1480b5)", transition: "width 0.5s ease" }} />
-                        <span style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", color: "#fff", fontSize: "0.85rem", lineHeight: "26px", fontWeight: "bold", textShadow: "0px 1px 3px rgba(0,0,0,0.8)" }}>
-                          {prog} / {a.targetCount}
-                        </span>
+                      <div className="cls-task-progress">
+                        <span className={`cls-bar${done ? " is-done" : ""}`}><span style={{ width: `${pct}%` }} /></span>
+                        <span className="cls-rank-sub">{prog}/{a.targetCount}</span>
                       </div>
-                      {a.progress?.isCompleted && (
-                        <p style={{ marginTop: "10px", color: "#58cc02", fontWeight: "bold", fontSize: "0.95rem", textAlign: "center", marginBottom: 0 }}>
-                          TEBRİKLER! Görevi tamamladın! 🎉
-                        </p>
-                      )}
-                      
-                      {!a.progress?.isCompleted && (
-                        <button 
-                          onClick={() => {
-                            if (a.taskType === 'speaking_practice') {
-                              setCurrentView('speaking');
-                            } else {
-                              if (a.customDeckId) {
-                                // Try to find the deck terms if we have them loaded
-                                const deck = (customDecks || []).find(d => d._id === a.customDeckId);
-                                if (deck && deck.terms) {
-                                  startCustomPractice(deck.terms);
-                                } else {
-                                  // As fallback if not loaded, just regular practice for now
-                                  setCurrentView('practice');
-                                }
-                              } else {
-                                setCurrentView('practice');
-                              }
-                            }
-                          }}
-                          style={{ marginTop: "15px", width: "100%", background: "#58cc02", color: "white", fontWeight: "bold", border: "none", padding: "10px", borderRadius: "10px", cursor: "pointer" }}
-                        >
-                          🚀 Göreve Başla!
+                      {done ? (
+                        <p className="cls-done"><Icon name="checkCircle" size={16} /> Tamamladın.</p>
+                      ) : (
+                        <button type="button" className="sec-btn sec-btn--primary sec-btn--block" onClick={() => startAssignment(a)}>
+                          {prog > 0 ? "Devam et" : "Başla"} <Icon name="arrowRight" size={16} />
                         </button>
                       )}
-                    </div>
+                    </article>
                   );
                 })}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="classroom-card">
-            <h3>Sınıflarım</h3>
-            {myClasses.length === 0 ? (
-              <p className="dash-muted">Henüz bir sınıfa bağlı değilsin.</p>
+          <section className="sec-card">
+            <h2 className="sec-card-title"><Icon name="info" size={17} /> Duyurular</h2>
+            {announcements.length === 0 ? (
+              <p className="sec-muted">Sınıflarında yeni duyuru yok.</p>
             ) : (
-              <ul className="dash-list">
-                {myClasses.map((c) => (
-                  <li key={String(c.id)}>
-                    <span className="dash-term">{c.name}</span>
-                    <span className="dash-chip">{c.code}</span>
+              <ul className="cls-list">
+                {announcements.map((ann) => (
+                  <li key={String(ann._id)} className="cls-note">
+                    <span className="sec-label">{ann.className}{ann.teacherId?.username ? ` · ${ann.teacherId.username}` : ""}</span>
+                    <p>{ann.content}</p>
+                    <div className="cls-note-foot"><span>{fmtDate(ann.createdAt)}</span></div>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
-        </div>
+          </section>
+        </>
       )}
 
       {!isTeacher && !isStudent && (
-        <div className="empty-state">Bu rol için Classroom ekranı tanımlı değil.</div>
+        <div className="sec-empty">
+          <span className="sec-empty-icon"><Icon name="school" size={22} /></span>
+          <h3>Bu hesap için sınıf ekranı yok</h3>
+        </div>
       )}
     </div>
   );
 }
-
