@@ -6,10 +6,10 @@ const { securityHeaders } = require('./middleware/securityHeaders');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const session = require('express-session');
-const jwt = require('jsonwebtoken');
 
 const { User, BADGES } = require('./models');
 const { isAllowedOrigin } = require('./lib/origins');
+const { oauthCodes } = require('./lib/oauthCodes');
 const logger = require('./lib/logger');
 const { requestId } = require('./middleware/requestId');
 const { apiLimiter } = require('./middleware/rateLimiters');
@@ -25,7 +25,6 @@ const roomsRouter = require('./routes/rooms');
 const wordsRouter = require('./routes/words');
 
 const {
-  JWT_SECRET,
   SESSION_SECRET,
   FRONTEND_URL,
   GOOGLE_OAUTH_CALLBACK_URL,
@@ -151,18 +150,10 @@ function createApp() {
           return res.redirect(`${FRONTEND_URL}/?error=login_error`);
         }
 
-        // Ba?ar?l? giri?
-        const token = jwt.sign(
-          { id: user._id, username: user.username },
-          JWT_SECRET,
-          { expiresIn: "30d" }
-        );
-
-        // FRONTEND_URL'e yönlendir (token + kullanıcı adı; özel karakterler için encode)
-        const q = new URLSearchParams({
-          token,
-          username: user.username
-        });
+        // Başarılı giriş: JWT adres çubuğuna konmaz. Tek kullanımlık, ~60 sn'lik
+        // kod verilir; frontend onu POST /api/auth/exchange ile JWT'ye çevirir.
+        const code = oauthCodes.issue(user._id);
+        const q = new URLSearchParams({ code });
         res.redirect(`${FRONTEND_URL}/?${q.toString()}`);
       });
     })(req, res, next);

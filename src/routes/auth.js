@@ -5,6 +5,7 @@ const { User, BADGES } = require('../models');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../mail');
 const { authLimiter } = require('../middleware/rateLimiters');
 const { JWT_SECRET } = require('../config');
+const { oauthCodes } = require('../lib/oauthCodes');
 
 const router = express.Router();
 
@@ -275,4 +276,50 @@ router.post('/login', authLimiter, async (req, res) => {
   }
 });
 
+/**
+ * Google OAuth dönüşündeki tek kullanımlık kodu JWT'ye çevirir.
+ * Kod ilk denemede (başarılı ya da değil) silinir; bilinmeyen/süresi dolmuş kod 400.
+ */
+function createExchangeHandler({ codes, findUserById, signToken }) {
+  return async (req, res) => {
+    const code = req.body && typeof req.body.code === 'string' ? req.body.code.trim() : '';
+    const userId = codes.consume(code);
+    if (!userId) {
+      return res.status(400).json({ error: 'invalid_code' });
+    }
+    try {
+      const user = await findUserById(userId);
+      if (!user) return res.status(400).json({ error: 'invalid_code' });
+      const token = signToken(user);
+      return res.json({
+        success: true,
+        token,
+        user: {
+          username: user.username,
+          nickname: user.nickname || user.username,
+          avatar: user.avatar || "??",
+          bio: user.bio || "",
+          stats: user.stats,
+          streak: user.streak,
+          badges: user.badges
+        }
+      });
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: 'Exchange error' });
+    }
+  };
+}
+
+router.post('/auth/exchange', authLimiter, createExchangeHandler({
+  codes: oauthCodes,
+  findUserById: (id) => User.findById(id),
+  signToken: (user) => jwt.sign(
+    { id: user._id, username: user.username },
+    JWT_SECRET,
+    { expiresIn: "30d" }
+  ),
+}));
+
 module.exports = router;
+module.exports.createExchangeHandler = createExchangeHandler;
