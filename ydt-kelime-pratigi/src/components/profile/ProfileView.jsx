@@ -145,7 +145,7 @@ function EditForm({ user, onCancel, onSaved, logout }) {
       <div className="prof-danger">
         <div>
           <strong>Hesabı sil</strong>
-          <span>İlerlemen, rozetlerin ve profilin kalıcı olarak silinir.</span>
+          <span>Profilin, ilerlemen, rozetlerin, yapay zekâ sohbetlerin ve sınıf üyeliklerin kalıcı olarak silinir.</span>
         </div>
         <button type="button" className="prof-btn prof-btn--danger" onClick={deleteAccount}>Hesabı sil</button>
       </div>

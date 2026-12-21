@@ -302,3 +302,17 @@
   line-height: 1.55;
   font-size: 0.92rem;
 }
+
+.legal-section ul {
+  margin: 0.5rem 0 0.85rem;
+  padding-left: 1.2rem;
+  line-height: 1.65;
+}
+
+.legal-section li {
+  margin: 0.45rem 0;
+}
+
+.legal-section li::marker {
+  color: var(--wb-primary, #ff9f1c);
+}
