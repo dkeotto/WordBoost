@@ -28,6 +28,10 @@ const TestView = lazy(() => import("./components/sections/TestView"));
 const MatchingGame = lazy(() => import("./components/sections/MatchingGame"));
 const LeaderboardView = lazy(() => import("./components/sections/LeaderboardView"));
 const wordLists = () => import("./components/sections/WordLists");
+const WORD_VIEWS = new Set([
+  "practice", "dashboard", "test", "word-list", "word-of-the-day", "synonyms", "synonyms-list",
+  "phrasal-verbs", "phrasal-list", "speaking", "matching-game", "draw-reveal", "favorites", "wrong-words",
+]);
 const WordListView = lazy(() => wordLists().then((m) => ({ default: m.WordListView })));
 const SynonymListView = lazy(() => wordLists().then((m) => ({ default: m.SynonymListView })));
 const PhrasalListView = lazy(() => wordLists().then((m) => ({ default: m.PhrasalListView })));
@@ -47,6 +51,8 @@ import { feedbackFor, countToday } from "./utils/answerFeedback";
 import { readDailyGoal } from "./components/home/homeData";
 import { toggleFavoriteIn } from "./utils/favorites";
 import { RoomMenuView, RoomView } from "./components/sections/RoomViews";
+import WordsStatusPanel from "./components/sections/WordsStatusPanel";
+import { WORDS_CACHE_KEY, isUsableWordList, readWordsCache, retryDelayMs } from "./utils/wordsLoading";
 import { pathForView, viewForPath, SITE_INFO_TABS } from "./seo/routes";
 import "./App.css";
 import "./styles/theme.css";
@@ -333,6 +339,10 @@ function App() {
     if (loc.pathname !== target) window.history.pushState({}, "", target);
   }, [currentView, routeSub]);
   const [loadingWords, setLoadingWords] = useState(true);
+  // "loading" | "ready" | "error" — liste yokken sayfalar 0 yerine durum paneli gösterir.
+  const [wordsStatus, setWordsStatus] = useState("loading");
+  const [wordsRetrying, setWordsRetrying] = useState(false);
+  const wordsRetryRef = useRef(null);
   const [splashExiting, setSplashExiting] = useState(true);
   const [splashDone, setSplashDone] = useState(true); // Default to true for stability
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
@@ -428,6 +438,8 @@ function App() {
   }, [words, practiceLevel, customDeckWords]);
 
   const currentWord = practiceWords[currentWordIndex];
+  // Kelime listesine dayanan ekranlar, liste gelene kadar 0 yerine durum paneli gösterir.
+  const needsWords = words.length === 0 && wordsStatus !== "ready" && !loadingWords && WORD_VIEWS.has(currentView);
   const uniqueWords = useMemo(() => [...new Map(words.map(w => [w.term, w])).values()], [words]);
   const filteredWords = useMemo(() => {
     let res = uniqueWords;
@@ -702,38 +714,76 @@ function App() {
     }
   }, []);
 
-  // Words loading from cache or API
+  // Kelimeler: önbellek → API. Boş liste asla "0 kelime" diye gösterilmez;
+  // hata olursa artan aralıklarla ve bağlantı dönünce yeniden denenir.
   useEffect(() => {
-    // Kelime verisi değişince sürümü artırın: eski önbellek atılır, herkes yeni listeyi hemen alır
-    const cacheKey = "ydt_words_cache_v3";
     try { localStorage.removeItem("ydt_words_cache_v2"); } catch { /**/ }
-    // Safety: force exit loading after 8 seconds no matter what
+    let cancelled = false;
+    let retryTimer = null;
+    let attempt = 0;
+    // Açılış ekranı en geç 8 sn sonra kapanır; liste gelmediyse sayfalar "yükleniyor" gösterir.
     const safetyTimer = setTimeout(() => setLoadingWords(false), 8000);
-    try {
-      const saved = localStorage.getItem(cacheKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed?.words) && Date.now() - parsed.ts < 43200000) {
-          setWords(shuffleArray(sanitizeWordList(parsed.words)));
+
+    const finish = (list) => {
+      setWords(shuffleArray(sanitizeWordList(list)));
+      setWordsStatus("ready");
+      setLoadingWords(false);
+      clearTimeout(safetyTimer);
+    };
+
+    let cachedRaw = null;
+    try { cachedRaw = localStorage.getItem(WORDS_CACHE_KEY); } catch { /**/ }
+    const fresh = readWordsCache(cachedRaw, Date.now());
+    if (fresh) {
+      finish(fresh);
+      return () => clearTimeout(safetyTimer);
+    }
+
+    const load = async () => {
+      if (cancelled) return;
+      clearTimeout(retryTimer);
+      setWordsRetrying(true);
+      const ctrl = new AbortController();
+      const timeout = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch(apiUrl("/api/words"), { signal: ctrl.signal });
+        const data = res.ok ? await res.json() : null;
+        if (!isUsableWordList(data)) throw new Error("words_unavailable");
+        if (cancelled) return;
+        const cl = sanitizeWordList(data);
+        try { localStorage.setItem(WORDS_CACHE_KEY, JSON.stringify({ ts: Date.now(), words: cl })); } catch { /**/ }
+        attempt = 0;
+        finish(cl);
+      } catch {
+        if (cancelled) return;
+        // Eski ama dolu bir önbellek varsa onu göster (çalışırken liste değişmesin diye
+        // yeniden denenmez; bir sonraki açılışta yenilenir). Yoksa hata + yeniden dene.
+        const stale = readWordsCache(cachedRaw, Date.now(), { allowStale: true });
+        if (stale) {
+          finish(stale);
+        } else {
+          setWordsStatus("error");
           setLoadingWords(false);
           clearTimeout(safetyTimer);
-          return;
         }
+        if (!stale) retryTimer = setTimeout(load, retryDelayMs(attempt++));
+      } finally {
+        clearTimeout(timeout);
+        if (!cancelled) setWordsRetrying(false);
       }
-    } catch { /**/ }
-    fetch(apiUrl('/api/words'))
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          const cl = sanitizeWordList(data);
-          setWords(shuffleArray(cl));
-          try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), words: cl })); } catch { /**/ }
-        }
-        setLoadingWords(false);
-        clearTimeout(safetyTimer);
-      })
-      .catch(() => { setLoadingWords(false); clearTimeout(safetyTimer); });
-    return () => clearTimeout(safetyTimer);
+    };
+
+    wordsRetryRef.current = () => { attempt = 0; load(); };
+    const onOnline = () => wordsRetryRef.current?.();
+    window.addEventListener("online", onOnline);
+    load();
+    return () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
+      clearTimeout(safetyTimer);
+      window.removeEventListener("online", onOnline);
+      wordsRetryRef.current = null;
+    };
   }, []);
 
   // Splash exit timing
@@ -882,6 +932,14 @@ function App() {
     </header>
 
     <main>
+      {needsWords && (
+        <WordsStatusPanel
+          status={wordsStatus}
+          retrying={wordsRetrying}
+          onRetry={() => wordsRetryRef.current?.()}
+        />
+      )}
+      {!needsWords && (
       <Suspense fallback={<div style={{ padding: "50px", textAlign: "center", color: "var(--text-color)" }}>Yükleniyor...</div>}>
       {currentView === 'practice' && (
         <PageWithAds
@@ -1135,6 +1193,7 @@ function App() {
         />
       )}
       </Suspense>
+      )}
     </main>
 
     {showLogin && (

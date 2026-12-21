@@ -8112,3 +8112,7 @@ a.search-result-item {
   text-decoration: none;
   cursor: pointer;
 }
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .consent-btn { min-height: 44px; }
+}

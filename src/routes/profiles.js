@@ -1,6 +1,8 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { User, WordStat, ProgressEvent, BADGES } = require('../models');
+const models = require('../models');
+const { User, WordStat, ProgressEvent, BADGES } = models;
+const { deleteUserData } = require('../lib/accountDeletion');
 const { getAuthTokenFromHeader } = require('../lib/authToken');
 const { isPremiumUser } = require('../lib/premium');
 const { pushAdminError } = require('../state');
@@ -21,11 +23,12 @@ router.delete('/profile', async (req, res) => {
 
     if (!user) return res.status(404).json({ error: "Kullan?c? bulunamad?" });
 
-    await User.findByIdAndDelete(decoded.id);
+    await deleteUserData(user._id, models);
     res.json({ success: true, message: "Hesap silindi" });
 
   } catch (err) {
-    res.status(500).json({ error: "Delete error: " + err.message });
+    pushAdminError(err.message, { path: 'DELETE /api/profile' });
+    res.status(500).json({ error: "Hesap silinemedi. Biraz sonra tekrar dene." });
   }
 });
 
