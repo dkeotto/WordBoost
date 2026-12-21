@@ -665,8 +665,7 @@ function App() {
   // Token/user restore on load
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    const usernameParam = params.get('username');
+    const oauthCode = params.get('code');
     const errorParam = params.get('error');
     if (errorParam) {
       if (errorParam === 'auth_cancel') alert("Giriş iptal edildi.");
@@ -674,25 +673,35 @@ function App() {
       window.history.replaceState({}, document.title, "/");
       return;
     }
-    if (token && usernameParam) {
-      // Oturum anahtarı adres çubuğunda, geçmişte ve üçüncü taraf betiklerde kalmasın.
+    if (oauthCode) {
+      // Google dönüşü: tek kullanımlık kod adres çubuğunda, geçmişte ve üçüncü taraf
+      // betiklerde kalmasın; hemen silinir, sonra sunucuda oturum anahtarına çevrilir.
       window.history.replaceState({}, document.title, "/");
-      const userObj = { username: usernameParam, token };
-      localStorage.setItem("wb_user", JSON.stringify(userObj));
-      fetch(apiUrl("/api/profile"), { headers: { Authorization: token } })
-        .then(async (res) => { const data = await readResponseJson(res); if (!res.ok) throw new Error(data?.error); return data; })
-        .then((data) => {
-          const fullUser = { ...data, token };
-          setUser(fullUser);
-          localStorage.setItem("wb_user", JSON.stringify(fullUser));
-          if (data.favorites) setFavorites(data.favorites);
-          if (data.wrongWords) setWrongWords(data.wrongWords);
-          if (data.moduleStats) setModuleStats(data.moduleStats);
-          if (data.practiceHistory) setPracticeHistory(data.practiceHistory);
-          if (data.stats) setStats(data.stats);
-          window.history.replaceState({}, document.title, "/");
+      fetch(apiUrl("/api/auth/exchange"), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: oauthCode }),
+      })
+        .then(async (res) => { const data = await readResponseJson(res); if (!res.ok || !data?.token) throw new Error(data?.error); return data; })
+        .then(({ token, user: exchangedUser }) => {
+          const userObj = { ...(exchangedUser || {}), token };
+          setUser(userObj);
+          localStorage.setItem("wb_user", JSON.stringify(userObj));
+          return fetch(apiUrl("/api/profile"), { headers: { Authorization: token } })
+            .then(async (res) => { const data = await readResponseJson(res); if (!res.ok) throw new Error(data?.error); return data; })
+            .then((data) => {
+              const fullUser = { ...data, token };
+              setUser(fullUser);
+              localStorage.setItem("wb_user", JSON.stringify(fullUser));
+              if (data.favorites) setFavorites(data.favorites);
+              if (data.wrongWords) setWrongWords(data.wrongWords);
+              if (data.moduleStats) setModuleStats(data.moduleStats);
+              if (data.practiceHistory) setPracticeHistory(data.practiceHistory);
+              if (data.stats) setStats(data.stats);
+            })
+            .catch(() => {});
         })
-        .catch(() => window.history.replaceState({}, document.title, "/"));
+        .catch(() => alert("Google ile giriş tamamlanamadı. Lütfen tekrar deneyin."));
     } else {
       const savedUser = localStorage.getItem("wb_user");
       if (savedUser) {
