@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
+const { securityHeaders } = require('./middleware/securityHeaders');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const session = require('express-session');
@@ -35,6 +36,8 @@ const {
 function createApp() {
   const app = express();
   app.set('trust proxy', true); // Vercel → Railway proxy + X-Forwarded-Host (OAuth session / cookie)
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use(requestId);
 
   // Session Config (Passport için gerekli)

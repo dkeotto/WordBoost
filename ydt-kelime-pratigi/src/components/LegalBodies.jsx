@@ -81,13 +81,13 @@ export function PrivacyLegalBody() {
         </ul>
         <p>
           <strong>Hukuki sebepler:</strong> hesabın, çalışma ve yapay zekâ özellikleri için sözleşmenin kurulması ve
-          ifası; güvenlik, hata giderme ve kötüye kullanımı önleme için meşru menfaat; kişiselleştirilmiş reklam
-          çerezleri için açık rıza.
+          ifası; güvenlik, hata giderme ve kötüye kullanımı önleme için meşru menfaat; kişiselleştirilmiş reklam ve
+          ziyaret istatistiği (Google Analytics) çerezleri için açık rıza.
         </p>
       </section>
 
       <section className="legal-section">
-        <h2>3. Reklamlar ve çerezler</h2>
+        <h2>3. Reklamlar, ziyaret istatistikleri ve çerezler</h2>
         <p>
           Sitede Google AdSense reklamları gösterilebilir. Premium üyelere reklam gösterilmez.
         </p>
@@ -121,8 +121,19 @@ export function PrivacyLegalBody() {
           <strong>Çerez tercihleri</strong> bağlantısından değiştirebilirsin.
         </p>
         <p>
-          Sitenin kendi işleyişi için kullandığı yerel depolama (oturum, ayarlar, çerez tercihi) reklam amaçlı
-          değildir.
+          <strong>Ziyaret istatistikleri (Google Analytics):</strong> yalnızca çerez bildiriminde <em>Kabul et</em>{" "}
+          dersen yüklenir; seçim yapmadıysan veya <em>Reddet</em> dediysen hiç yüklenmez ve veri gönderilmez.
+          Hangi sayfaların kaç kez açıldığını, sayfada geçen süreyi ve kaydırmayı; cihaz, tarayıcı ve yaklaşık konum
+          (ülke, şehir) bilgisini toplar. Bu bilgiler cihazına konan <code>_ga</code> çerezlerindeki rastgele bir
+          kimlikle ilişkilendirilir. Hesap bilgilerin, e-posta adresin ve kullanıcı adın gönderilmez; profil
+          adresleri kullanıcı adı olmadan, adreslerdeki sorgu bilgileri hiç gönderilmez. Google sinyalleri ve reklam
+          kişiselleştirme bu ölçümde kapalıdır. Onayını geri çekersen ölçüm durur ve <code>_ga</code> çerezleri
+          silinir. Google&apos;ın tüm sitelerdeki Analytics ölçümünden{" "}
+          <a href="https://tools.google.com/dlpage/gaoptout" {...ext}>tarayıcı eklentisiyle</a> de çıkabilirsin.
+        </p>
+        <p>
+          Sitenin kendi işleyişi için kullandığı yerel depolama (oturum, ayarlar, çerez tercihi) reklam veya ölçüm
+          amaçlı değildir.
         </p>
       </section>
 
@@ -132,7 +143,7 @@ export function PrivacyLegalBody() {
         <ul>
           <li><strong>Vercel:</strong> sitenin barındırılması ve istekleri sunucuya iletmesi (IP adresi, istek bilgileri).</li>
           <li><strong>Railway:</strong> sunucunun ve veritabanının barındırılması (bu metinde sayılan hesap, çalışma ve yapay zekâ verileri).</li>
-          <li><strong>Google:</strong> Google ile giriş, AdSense reklamları ve yedek yapay zekâ modeli olarak Gemini.</li>
+          <li><strong>Google:</strong> Google ile giriş, AdSense reklamları, onay verirsen Google Analytics ziyaret istatistikleri ve yedek yapay zekâ modeli olarak Gemini.</li>
           <li>
             <strong>Yapay zekâ sağlayıcıları:</strong> sohbet ve yazma istekleri önce NVIDIA&apos;ya gönderilir.
             NVIDIA yanıt veremezse istek sırayla yedek sağlayıcılara (Groq, Google Gemini ve Vercel AI Gateway
@@ -160,6 +171,7 @@ export function PrivacyLegalBody() {
           <li>Sınıf üyeliği ve ödev ilerlemesi: öğretmen sınıfı silene ya da sen hesabını silene kadar. Öğretmenin oluşturduğu sınıf, ödev ve duyurular öğretmen silene kadar.</li>
           <li>IP adresi (hız sınırlama): sunucu belleğinde en fazla 15 dakika.</li>
           <li>Tarayıcındaki veriler: sen silene kadar; kelime listesi önbelleği 12 saatte bir yenilenir.</li>
+          <li>Google Analytics ziyaret istatistikleri: Analytics hesabımızdaki saklama süresi kadar (en fazla 14 ay); <code>_ga</code> çerezleri en fazla 2 yıl ya da onayını geri çekene kadar.</li>
           <li>Barındırma ve reklam sağlayıcılarının tuttuğu kayıtlar: kendi gizlilik politikalarındaki sürelerle.</li>
         </ul>
       </section>
