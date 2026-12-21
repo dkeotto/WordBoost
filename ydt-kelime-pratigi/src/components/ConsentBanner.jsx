@@ -47,7 +47,7 @@ export default function ConsentBanner() {
           <span className="consent-cookie" aria-hidden>
             🍪
           </span>
-          Deneyimi ve reklamları iyileştirmek için çerez kullanıyoruz. İstediğin zaman ayarlardan değiştirebilirsin.
+          Reklamlar ve ziyaret istatistikleri (Google Analytics) için çerez kullanıyoruz. İstediğin zaman ayarlardan değiştirebilirsin.
         </p>
         <div className="consent-actions">
           <button

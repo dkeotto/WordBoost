@@ -46,6 +46,7 @@ import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
 import { playSound } from "./utils/gameUtils";
 import { applySeo } from "./seo/applySeo";
+import { getAnalytics } from "./utils/analytics";
 import { speak } from "./utils/speech";
 import { feedbackFor, countToday } from "./utils/answerFeedback";
 import { readDailyGoal } from "./components/home/homeData";
@@ -338,6 +339,9 @@ function App() {
     }
     if (loc.pathname !== target) window.history.pushState({}, "", target);
   }, [currentView, routeSub]);
+  // Analytics: adres güncellendikten sonra (yukarıdaki etki) her görünüm bir kez sayılır.
+  // Onay yoksa analytics hiçbir şey yüklemez ve göndermez.
+  useEffect(() => { getAnalytics()?.pageView(window.location.pathname); }, [currentView, routeSub]);
   const [loadingWords, setLoadingWords] = useState(true);
   // "loading" | "ready" | "error" — liste yokken sayfalar 0 yerine durum paneli gösterir.
   const [wordsStatus, setWordsStatus] = useState("loading");
@@ -671,6 +675,8 @@ function App() {
       return;
     }
     if (token && usernameParam) {
+      // Oturum anahtarı adres çubuğunda, geçmişte ve üçüncü taraf betiklerde kalmasın.
+      window.history.replaceState({}, document.title, "/");
       const userObj = { username: usernameParam, token };
       localStorage.setItem("wb_user", JSON.stringify(userObj));
       fetch(apiUrl("/api/profile"), { headers: { Authorization: token } })

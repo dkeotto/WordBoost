@@ -48,3 +48,20 @@ export function testSummary(results) {
     bestStreak,
   };
 }
+
+/**
+ * Test sonu başlığı. "Yarı" eşiği yuvarlanmış yüzdeye değil, doğru ve toplam
+ * sayılarına bakar: 1/2 tam yarıdır (yarıdan fazla değil), 99/199 ekranda %50
+ * görünse de yarının altındadır.
+ */
+export function resultLine({ correct = 0, total = 0, percent = 0 } = {}) {
+  if (percent >= 90) return { title: "Harika iş", text: "Bu kelimeler artık senin. Bir üst seviyeyi denemeye hazırsın." };
+  if (percent >= 70) return { title: "Çok iyi gidiyorsun", text: "Birkaç kelimeyi tekrar edersen tam puan çok yakın." };
+  if (total > 0 && correct * 2 > total) {
+    return { title: "Yarıdan fazlası tamam", text: "Yanlışları bir kez daha geç, farkı hemen göreceksin." };
+  }
+  if (total > 0 && correct * 2 === total) {
+    return { title: "Yarısı tamam", text: "Yanlışları bir kez daha geçersen yarıyı rahatça aşarsın." };
+  }
+  return { title: "İyi bir başlangıç", text: "Her test neyi tekrar edeceğini gösterir. Yanlışlarla kısa bir tur yapalım." };
+}

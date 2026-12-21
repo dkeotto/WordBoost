@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import { playSound, generateOptions } from "../../utils/gameUtils";
-import { shuffle, testPool, testSummary } from "../../utils/testSession";
+import { shuffle, testPool, testSummary, resultLine } from "../../utils/testSession";
 import { SecHeader, Chips, EmptyState } from "./SecParts";
 import { nf } from "./secUtils";
 import "./sections.css";
 
 const COUNTS = [10, 20, 30, 50];
 const KEYS = ["A", "B", "C", "D"];
-
-function resultLine(percent) {
-  if (percent >= 90) return { title: "Harika iş", text: "Bu kelimeler artık senin. Bir üst seviyeyi denemeye hazırsın." };
-  if (percent >= 70) return { title: "Çok iyi gidiyorsun", text: "Birkaç kelimeyi tekrar edersen tam puan çok yakın." };
-  if (percent >= 50) return { title: "Yarıdan fazlası tamam", text: "Yanlışları bir kez daha geç, farkı hemen göreceksin." };
-  return { title: "İyi bir başlangıç", text: "Her test neyi tekrar edeceğini gösterir. Yanlışlarla kısa bir tur yapalım." };
-}
 
 function formatDuration(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -258,7 +251,7 @@ export default function TestView({ words, wrongWords = [], setWrongWords, setCur
 
   /* ---------- Sonuç ---------- */
   const sum = testSummary(quiz.results);
-  const line = resultLine(sum.percent);
+  const line = resultLine(sum);
   const wrongs = quiz.results.filter((r) => !r.correct);
   const ring = 2 * Math.PI * 52;
   return (
