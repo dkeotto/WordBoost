@@ -218,7 +218,7 @@ function createStandardAiRuntime() {
   }
   if (legs.length === 1) {
     metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
-    return { provider: legs[0].client, name: legIds[0] };
+    return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: legIds[0] };
   }
   return createAiRuntime();
 }
@@ -244,7 +244,7 @@ function createPremiumAiRuntime() {
   const legIds = legs.map((l) => l.id);
   if (legs.length === 1) {
     metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
-    return { provider: legs[0].client, name: legIds[0] };
+    return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: legIds[0] };
   }
   metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: "premium_gemini_pro" });
   return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: "premium_gemini_pro" };
@@ -278,21 +278,16 @@ const GATEWAY_AUTH_HELP =
 const GATEWAY_RATE_HELP =
   "AI Gateway hız veya kota limiti. Vercel AI Gateway kullanımını kontrol et; yedek olarak Groq tanımlıysa otomatik denenir.";
 
-const FAILOVER_EXHAUSTED =
-  "Şu an hem Groq hem AI Gateway hız limitine takılmış görünüyor. Bir süre sonra tekrar dene veya plan/limitleri kontrol et.";
+// Birden çok model denenir; öğrenciye anahtar ya da sağlayıcı ayrıntısı gösterilmez (ayrıntı yönetim panelinde).
+const FAILOVER_RUNTIMES = new Set(["failover", "multi_failover", "premium_gemini_pro"]);
+const FAILOVER_EXHAUSTED = "Yapay zekâ şu an yanıt veremiyor. Birkaç dakika sonra tekrar dene.";
 
 function formatAiError(err, providerName) {
   const msg = String(err?.message || "");
   const status = err?.status ?? err?.statusCode;
 
-  if (providerName === "failover") {
-    if (status === 429 || msg.toLowerCase().includes("rate_limit") || msg.toLowerCase().includes("too many requests")) {
-      return { http: 429, code: "ai_failover_rate_limit", message: FAILOVER_EXHAUSTED };
-    }
-    if (status === 401 || status === 403) {
-      return { http: 502, code: "ai_failover_auth", message: "AI anahtarlarından biri geçersiz olabilir. Groq ve AI Gateway anahtarlarını kontrol et." };
-    }
-    return { http: status && status >= 400 && status < 600 ? status : 500, code: "ai_error", message: msg || "AI hatası" };
+  if (FAILOVER_RUNTIMES.has(providerName)) {
+    return { http: status === 429 ? 429 : 503, code: "ai_unavailable", message: FAILOVER_EXHAUSTED };
   }
 
   if (providerName === "nvidia") {

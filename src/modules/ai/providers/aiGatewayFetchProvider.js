@@ -18,15 +18,16 @@ function toOpenAiMessages(system, messages) {
 
 /**
  * extraBody: istek gövdesine eklenecek alanlar (ör. NVIDIA'da düşünme modunu kapatmak).
- * Sağlayıcı bunları reddederse (400) istek bir kez ek alanlar olmadan tekrarlanır
- * ve bu sağlayıcı için bir daha gönderilmez.
+ * Bir model bunları reddederse (400) istek ek alanlar olmadan tekrarlanır; bu işe yararsa
+ * o modele bir daha gönderilmez.
  */
 function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
   const key = String(apiKey || "").trim();
   const base = String(baseURL || "").replace(/\/$/, "");
-  let extra = extraBody && typeof extraBody === "object" ? extraBody : null;
+  const extra = extraBody && typeof extraBody === "object" ? extraBody : null;
+  const rejectsExtra = new Set();
 
-  async function post(url, body) {
+  async function post(url, body, signal) {
     const send = (b) =>
       fetch(url, {
         method: "POST",
@@ -35,12 +36,14 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(b),
+        signal,
       });
-    if (!extra) return send(body);
+    if (!extra || rejectsExtra.has(body.model)) return send(body);
     const res = await send({ ...body, ...extra });
     if (res.status !== 400) return res;
-    extra = null;
-    return send(body);
+    const plain = await send(body);
+    if (plain.ok) rejectsExtra.add(body.model);
+    return plain;
   }
 
   function assertReady() {
@@ -53,14 +56,14 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
 
   async function createMessage(params) {
     assertReady();
-    const { model, max_tokens, temperature, system, messages } = params;
+    const { model, max_tokens, temperature, system, messages, signal } = params;
     const url = `${base}/chat/completions`;
     const res = await post(url, {
       model,
       messages: toOpenAiMessages(system, messages),
       max_tokens: max_tokens ?? 1024,
       temperature: temperature ?? 0.7,
-    });
+    }, signal);
     const textBody = await res.text();
     let json = {};
     try {
@@ -69,7 +72,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
       json = { error: { message: textBody.slice(0, 200) } };
     }
     if (!res.ok) {
-      const err = new Error(String(json?.error?.message || json?.message || res.statusText || "gateway_error"));
+      const err = new Error(String(json?.error?.message || json?.message || json?.detail || res.statusText || "gateway_error"));
       err.status = res.status;
       err.statusCode = res.status;
       err.headers = res.headers;
@@ -91,7 +94,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
 
   async function createMessageStream(params) {
     assertReady();
-    const { model, max_tokens, temperature, system, messages } = params;
+    const { model, max_tokens, temperature, system, messages, signal } = params;
     const url = `${base}/chat/completions`;
     const res = await post(url, {
       model,
@@ -99,7 +102,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
       max_tokens: max_tokens ?? 1024,
       temperature: temperature ?? 0.7,
       stream: true,
-    });
+    }, signal);
 
     if (!res.ok) {
       const textBody = await res.text();
@@ -109,7 +112,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
       } catch {
         json = {};
       }
-      const err = new Error(String(json?.error?.message || json?.message || res.statusText || "gateway_stream_error"));
+      const err = new Error(String(json?.error?.message || json?.message || json?.detail || res.statusText || "gateway_stream_error"));
       err.status = res.status;
       err.statusCode = res.status;
       err.headers = res.headers;
@@ -144,6 +147,12 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
               chunk = JSON.parse(payload);
             } catch {
               continue;
+            }
+            // NVIDIA bazı hataları 200 yanıtının içinde gönderir
+            if (chunk?.error) {
+              const err = new Error(String(chunk.error.message || chunk.error));
+              err.status = Number(chunk.error.code) || undefined;
+              throw err;
             }
             const delta = chunk?.choices?.[0]?.delta?.content;
             if (delta) {
