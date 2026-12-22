@@ -92,6 +92,24 @@ test("ilk model hızlıysa ikinci modele istek gitmez", async () => {
   assert.deepEqual(calls, ["a"]);
 });
 
+test("yavaş da olsa cevap veren model sonraki istekte sona atılır", async () => {
+  const { provider, calls } = setup(after(260, "geç"), after(120, "x"), { hedgeMs: 200, firstTextMs: 5000 });
+  assert.equal(await read(await provider.createMessageStream(params)), "geç");
+  assert.equal(await read(await provider.createMessageStream(params)).then(() => calls[2]), "b");
+});
+
+test("limiti küçük modele eski mesajlar çıkarılıp kısa istek gider", async () => {
+  let sent;
+  const client = { createMessage: async (p) => { sent = p; return { content: [{ type: "text", text: "ok" }] }; } };
+  const provider = createFailoverAiProvider([{ id: "kucuk", client, model: "m", maxTokens: 50, maxInputChars: 25 }]);
+  const m = (role, content) => ({ role, content });
+  await provider.createMessage({ max_tokens: 4096, system: "12345", messages: [m("user", "a".repeat(10)), m("assistant", "b".repeat(10)), m("user", "c".repeat(10))] });
+  assert.equal(sent.max_tokens, 50);
+  assert.deepEqual(sent.messages, [m("user", "c".repeat(10))]);
+  await provider.createMessage({ messages: [m("user", "z".repeat(99))] });
+  assert.equal(sent.messages.length, 1);
+});
+
 test("bütün modeller aksarsa boş cevap yerine hata verilir", async () => {
   const { provider } = setup(failures["boş cevap"], failures["yanıt gelmiyor"]);
   await assert.rejects(() => provider.createMessageStream(params));

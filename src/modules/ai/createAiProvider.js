@@ -1,7 +1,6 @@
 const { createAnthropicProvider } = require("./providers/anthropicProvider");
 const { createGroqProvider, createOpenAiChatProvider } = require("./providers/groqProvider");
 const { createAiGatewayFetchProvider } = require("./providers/aiGatewayFetchProvider");
-const { createGeminiFlashProvider, createGeminiProProvider } = require("./providers/geminiProvider");
 const { createFailoverAiProvider } = require("./failoverAiProvider");
 const metrics = require("./aiProviderMetrics");
 
@@ -10,6 +9,45 @@ const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
 // Sırayla denenir. Kimi en güçlüsü ama ücretsiz katmanda kuyruğu sık doluyor,
 // bu yüzden daha hızlı modeller önde.
 const DEFAULT_NVIDIA_MODELS = "qwen/qwen4-35b-a3b,z-ai/glm-5.3-flash,moonshotai/kimi-k3.1-pro";
+
+const GROQ_BASE = "https://api.groq.com/openai/v1";
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
+const DEFAULT_GEMINI_MODEL = "gemini-helium";
+// Groq limiti her model için ayrıdır; ilkinin hakkı dolunca ikincisi kullanılır.
+const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+// Groq'un 16.08.2026'da kapattığı modeller: Railway'de adları kalmışsa yok sayılır.
+const RETIRED_GROQ_MODELS = new Set(["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]);
+
+/** GROQ_MODEL virgülle ayrılmış bir liste olabilir. */
+function getGroqModels() {
+  const list = String(process.env.GROQ_MODEL || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m) => m && !RETIRED_GROQ_MODELS.has(m));
+  return list.length ? [...new Set(list)] : DEFAULT_GROQ_MODELS;
+}
+
+function groqLegId(i) {
+  return i === 0 ? "groq" : `groq_${i + 1}`;
+}
+
+/** Ücretsiz katman dakikada 8 bin token ile sınırlı; istek buna sığacak kadar kısaltılır. */
+function buildGroqLegs() {
+  const key = String(process.env.GROQ_API_KEY || "").trim();
+  if (!key) return [];
+  const client = createAiGatewayFetchProvider({
+    apiKey: key,
+    baseURL: GROQ_BASE,
+    extraBody: { reasoning_effort: "low" },
+  });
+  return getGroqModels().map((model, i) => ({
+    id: groqLegId(i),
+    client,
+    model,
+    maxTokens: 2048,
+    maxInputChars: 15_000,
+  }));
+}
 
 // ─── NVIDIA (build.nvidia.com, OpenAI uyumlu) ──────────────────────────────
 function getNvidiaKey() {
@@ -31,7 +69,6 @@ function nvidiaLegId(i) {
   return i === 0 ? "nvidia" : `nvidia_${i + 1}`;
 }
 
-/** NVIDIA anahtarı tanımlıysa her kullanıcı için önce bu modeller, sırayla denenir. */
 function buildNvidiaLegs() {
   const key = getNvidiaKey();
   if (!key) return [];
@@ -82,30 +119,42 @@ function getGeminiKey(n) {
   return String(process.env[`GEMINI_API_KEY_${n}`] || "").trim();
 }
 
-/**
- * Gemini Pro (key2) leg — sadece Premium abonelik kullanıcılar için.
- * @returns {{ id, client, model } | null}
- */
-function buildGeminiProLeg() {
-  const key2 = getGeminiKey(2);
-  if (!key2) return null;
-  return {
-    id: "gemini_pro",
-    client: createGeminiProProvider({ apiKey: key2 }),
-    model: "gemini-1.5-pro",
-  };
+function getGeminiModel() {
+  return String(process.env.GEMINI_MODEL || "").trim() || DEFAULT_GEMINI_MODEL;
 }
 
-/**
- * Flash legs (key1 + key3) — tüm premium kullanıcılar için.
- * @returns {Array<{ id, client, model }>}
- */
-function buildGeminiFlashLegs() {
-  const legs = [];
-  const key1 = getGeminiKey(1);
-  const key3 = getGeminiKey(3);
-  if (key1) legs.push({ id: "gemini_flash_1", client: createGeminiFlashProvider({ apiKey: key1 }), model: "gemini-2.0-flash" });
-  if (key3) legs.push({ id: "gemini_flash_3", client: createGeminiFlashProvider({ apiKey: key3 }), model: "gemini-2.0-flash" });
+/** Gemini uçları; hepsi aynı modeli farklı anahtarlarla kullanır. */
+function buildGeminiLegs(keys) {
+  return keys
+    .filter(({ n }) => getGeminiKey(n))
+    .map(({ id, n }) => ({
+      id,
+      client: createAiGatewayFetchProvider({
+        apiKey: getGeminiKey(n),
+        baseURL: GEMINI_BASE,
+        extraBody: { reasoning_effort: "minimal" },
+      }),
+      model: getGeminiModel(),
+    }));
+}
+
+const GEMINI_STANDARD_KEYS = [{ id: "gemini_flash_1", n: 1 }, { id: "gemini_flash_3", n: 3 }];
+const GEMINI_PREMIUM_KEYS = [{ id: "gemini_pro", n: 2 }, ...GEMINI_STANDARD_KEYS];
+
+/** Hızlı olan önde: Groq, NVIDIA'nın ilk modeli, Gemini, diğer NVIDIA modelleri, AI Gateway. */
+function buildLegs(geminiKeys) {
+  const [firstNvidia, ...otherNvidia] = buildNvidiaLegs();
+  const legs = [...buildGroqLegs()];
+  if (firstNvidia) legs.push(firstNvidia);
+  legs.push(...buildGeminiLegs(geminiKeys), ...otherNvidia);
+  const gatewayKey = getGatewayKey();
+  if (gatewayKey) {
+    legs.push({
+      id: "ai_gateway",
+      client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }),
+      model: getGatewayModel(),
+    });
+  }
   return legs;
 }
 
@@ -136,7 +185,7 @@ function createAiRuntime() {
         apiKey: groqKey,
         missingKeyMessage: "GROQ_API_KEY eksik",
       }),
-      model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
+      model: getGroqModels()[0],
     };
     const gwLeg = {
       id: "ai_gateway",
@@ -196,58 +245,23 @@ function createAiRuntime() {
   };
 }
 
-/**
- * Standart failover provider — Groq + AI Gateway + Gemini Flash keys.
- * Tüm Premium/AI+ kullanıcılar için.
- */
-function createStandardAiRuntime() {
-  const groqKey = String(process.env.GROQ_API_KEY || "").trim();
-  const gatewayKey = getGatewayKey();
-  const geminiFlashLegs = buildGeminiFlashLegs();
-  const legs = [];
-  legs.push(...buildNvidiaLegs());
-
-  if (groqKey) legs.push({ id: "groq", client: createOpenAiChatProvider({ apiKey: groqKey }), model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile") });
-  if (gatewayKey) legs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
-  for (const gl of geminiFlashLegs) legs.push(gl);
-
+function runtimeFromLegs(legs, multiName) {
+  if (!legs.length) return createAiRuntime();
   const legIds = legs.map((l) => l.id);
-  if (legs.length >= 2) {
-    metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: "multi_failover" });
-    return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: "multi_failover" };
-  }
-  if (legs.length === 1) {
-    metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
-    return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: legIds[0] };
-  }
-  return createAiRuntime();
+  const name = legs.length > 1 ? multiName : legIds[0];
+  metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: name });
+  return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name };
 }
 
-/**
- * Premium abonelik runtime — Gemini Pro (key2) öncelikli, sonra standart havuz.
- * Sadece isPremiumUser(user) === true kullanıcılar için.
- */
+/** Tanımlı bütün anahtarlarla standart havuz. */
+function createStandardAiRuntime() {
+  return runtimeFromLegs(buildLegs(GEMINI_STANDARD_KEYS), "multi_failover");
+}
+
+/** Premium abonelik: aynı havuza ikinci Gemini anahtarı da eklenir. */
 function createPremiumAiRuntime() {
-  const proLeg = buildGeminiProLeg();
-  if (!proLeg) return createStandardAiRuntime();
-
-  const groqKey = String(process.env.GROQ_API_KEY || "").trim();
-  const gatewayKey = getGatewayKey();
-  const geminiFlashLegs = buildGeminiFlashLegs();
-  const standardLegs = [];
-
-  if (groqKey) standardLegs.push({ id: "groq", client: createOpenAiChatProvider({ apiKey: groqKey }), model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile") });
-  if (gatewayKey) standardLegs.push({ id: "ai_gateway", client: createAiGatewayFetchProvider({ apiKey: gatewayKey, baseURL: getGatewayBase() }), model: getGatewayModel() });
-  for (const gl of geminiFlashLegs) standardLegs.push(gl);
-
-  const legs = [...buildNvidiaLegs(), proLeg, ...standardLegs];
-  const legIds = legs.map((l) => l.id);
-  if (legs.length === 1) {
-    metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: legIds[0] });
-    return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: legIds[0] };
-  }
-  metrics.initAiMetricsMeta({ legIds, failoverPrimary: legIds[0], runtimeName: "premium_gemini_pro" });
-  return { provider: createFailoverAiProvider(legs, { primary: legIds[0] }), name: "premium_gemini_pro" };
+  if (!getGeminiKey(2)) return createStandardAiRuntime();
+  return runtimeFromLegs(buildLegs(GEMINI_PREMIUM_KEYS), "premium_gemini_pro");
 }
 
 function getAiModel(providerName) {
@@ -255,13 +269,13 @@ function getAiModel(providerName) {
     return getNvidiaModel();
   }
   if (providerName === "groq") {
-    return String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile");
+    return getGroqModels()[0];
   }
   if (providerName === "ai_gateway") {
     return getGatewayModel();
   }
   if (providerName === "failover") {
-    return getFailoverPrimary() === "ai_gateway" ? getGatewayModel() : String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile");
+    return getFailoverPrimary() === "ai_gateway" ? getGatewayModel() : getGroqModels()[0];
   }
   return String(process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022");
 }
@@ -343,9 +357,12 @@ function formatAiError(err, providerName) {
 
 function getAiAdminSnapshot() {
   const nvidiaModels = Object.fromEntries(getNvidiaModels().map((m, i) => [nvidiaLegId(i), m]));
+  const groqModels = Object.fromEntries(getGroqModels().map((m, i) => [groqLegId(i), m]));
+  const geminiModels = Object.fromEntries(GEMINI_PREMIUM_KEYS.map(({ id }) => [id, getGeminiModel()]));
   return metrics.getAiAdminSnapshot({
     ...nvidiaModels,
-    groq: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
+    ...groqModels,
+    ...geminiModels,
     ai_gateway: getGatewayModel(),
     anthropic: String(process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022"),
   });

@@ -913,7 +913,7 @@ export default function AdminPanel({ setCurrentView }) {
                   Durum:{" "}
                   <strong>
                     {leg.status === "rate_limit"
-                      ? `Hız limiti (~${Math.max(1, Math.ceil(leg.rateLimitedRemainingMs / 1000))} sn)`
+                      ? `Yavaş ya da limitte, sona alındı (~${Math.max(1, Math.ceil(leg.rateLimitedRemainingMs / 60000))} dk)`
                       : leg.status === "ok"
                         ? "Son olay: başarılı"
                         : leg.status === "hata"

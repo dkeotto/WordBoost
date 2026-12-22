@@ -10,12 +10,12 @@ test("NVIDIA öndeyse çalışma modu NVIDIA öncelikli yazar", () => {
 });
 
 test("NVIDIA yokken eski etiketler aynen kalır", () => {
-  assert.equal(aiRuntimeLabel("premium_gemini_pro", [{ id: "gemini_pro" }, { id: "groq" }]), "Premium — Gemini 1.5 Pro öncelikli");
+  assert.equal(aiRuntimeLabel("premium_gemini_pro", [{ id: "gemini_pro" }, { id: "groq" }]), "Premium — Gemini öncelikli");
   assert.equal(aiRuntimeLabel("groq", []), "Yalnız Groq");
 });
 
 test("NVIDIA kartları sıra numarasıyla adlandırılır", () => {
   assert.equal(aiLegLabel("nvidia"), "NVIDIA · 1. model");
   assert.equal(aiLegLabel("nvidia_3"), "NVIDIA · 3. model");
-  assert.equal(aiLegLabel("groq"), "Groq (Llama)");
+  assert.equal(aiLegLabel("groq"), "Groq · 1. model");
 });

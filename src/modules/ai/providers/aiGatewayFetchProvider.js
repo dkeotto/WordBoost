@@ -3,6 +3,12 @@
  * Groq SDK /openai/v1/... yolunu kullandığı için burada fetch kullanılır.
  */
 
+/** Hata metni; Gemini hata gövdesini dizi içinde gönderir. */
+function errorText(json, fallback) {
+  const j = Array.isArray(json) ? json[0] : json;
+  return String(j?.error?.message || j?.message || j?.detail || fallback);
+}
+
 function toOpenAiMessages(system, messages) {
   const m = Array.isArray(messages) ? messages : [];
   const out = [];
@@ -72,7 +78,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
       json = { error: { message: textBody.slice(0, 200) } };
     }
     if (!res.ok) {
-      const err = new Error(String(json?.error?.message || json?.message || json?.detail || res.statusText || "gateway_error"));
+      const err = new Error(errorText(json, res.statusText || "gateway_error"));
       err.status = res.status;
       err.statusCode = res.status;
       err.headers = res.headers;
@@ -112,7 +118,7 @@ function createAiGatewayFetchProvider({ apiKey, baseURL, extraBody }) {
       } catch {
         json = {};
       }
-      const err = new Error(String(json?.error?.message || json?.message || json?.detail || res.statusText || "gateway_stream_error"));
+      const err = new Error(errorText(json, res.statusText || "gateway_stream_error"));
       err.status = res.status;
       err.statusCode = res.status;
       err.headers = res.headers;

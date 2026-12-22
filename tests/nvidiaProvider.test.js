@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const ENV_KEYS = ["NVIDIA_API_KEY", "NVIDIA_MODEL", "GROQ_API_KEY", "AI_GATEWAY_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "AI_PROVIDER"];
+const ENV_KEYS = ["GROQ_MODEL", "NVIDIA_API_KEY", "NVIDIA_MODEL", "GROQ_API_KEY", "AI_GATEWAY_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "AI_PROVIDER"];
 
 function freshRuntime(env) {
   for (const k of ENV_KEYS) delete process.env[k];
@@ -24,10 +24,29 @@ function mockFetch(calls, { status = 200 } = {}) {
 const realFetch = global.fetch;
 test.afterEach(() => { global.fetch = realFetch; for (const k of ENV_KEYS) delete process.env[k]; });
 
-test("NVIDIA anahtarı varsa sohbet önce NVIDIA'ya gider", async () => {
+test("Groq anahtarı varsa sohbet önce Groq'a gider; kapatılmış model adı yok sayılır", async () => {
   const calls = [];
   global.fetch = mockFetch(calls);
-  const ai = freshRuntime({ NVIDIA_API_KEY: "test-nv", GROQ_API_KEY: "test-groq" });
+  const ai = freshRuntime({ NVIDIA_API_KEY: "test-nv", GROQ_API_KEY: "test-groq", GROQ_MODEL: "llama-3.3-70b-versatile" });
+  const { provider } = ai.createStandardAiRuntime();
+  await provider.createMessage({ messages: [{ role: "user", content: "hi" }] });
+  assert.deepEqual(calls, [{ url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b", auth: "Bearer test-groq" }]);
+});
+
+test("Bütün sağlayıcılar aksarsa hepsi doğru sırayla denenir", async () => {
+  const calls = [];
+  global.fetch = async (_u, init) => { calls.push(JSON.parse(init.body).model); return new Response('[{"error":{"message":"yok"}}]', { status: 404 }); };
+  const ai = freshRuntime({ NVIDIA_API_KEY: "n", GROQ_API_KEY: "g", GEMINI_API_KEY_1: "1", GEMINI_API_KEY_2: "2", AI_GATEWAY_API_KEY: "v" });
+  const { provider } = ai.createPremiumAiRuntime();
+  await assert.rejects(provider.createMessage({ messages: [{ role: "user", content: "hi" }] }), /yok/);
+  assert.deepEqual(calls.slice(0, 5), ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen4-35b-a3b", "gemini-helium", "gemini-helium"]);
+  assert.equal(calls.length, 8);
+});
+
+test("NVIDIA tek başına da çalışır", async () => {
+  const calls = [];
+  global.fetch = mockFetch(calls);
+  const ai = freshRuntime({ NVIDIA_API_KEY: "test-nv" });
   const { provider } = ai.createStandardAiRuntime();
   const res = await provider.createMessage({ system: "s", messages: [{ role: "user", content: "hi" }] });
   assert.equal(calls[0].url, "https://integrate.api.nvidia.com/v1/chat/completions");
@@ -48,7 +67,7 @@ test("NVIDIA_MODEL ile model değiştirilebilir ve tek başına çalışır", as
   assert.equal(calls[0].model, "qwen/qwen4-35b-a3b");
 });
 
-test("Premium kullanıcı da önce NVIDIA'yı kullanır", async () => {
+test("Groq yoksa Premium kullanıcı da önce NVIDIA'yı kullanır", async () => {
   const calls = [];
   global.fetch = mockFetch(calls);
   const ai = freshRuntime({ NVIDIA_API_KEY: "test-nv", GEMINI_API_KEY_2: "test-gem" });

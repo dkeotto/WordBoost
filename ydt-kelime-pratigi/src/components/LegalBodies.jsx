@@ -1,7 +1,7 @@
 import React from "react";
 
 /** Gizlilik metni — PrivacyPage ve SiteInfoPage (sekme) ortak */
-export const PRIVACY_UPDATED = "21 Aralık 2026";
+export const PRIVACY_UPDATED = "23 Aralık 2026";
 export const PRIVACY_CONTACT_EMAIL = "wordboost.team@gmail.com";
 
 const ext = { target: "_blank", rel: "noopener noreferrer" };
@@ -145,9 +145,9 @@ export function PrivacyLegalBody() {
           <li><strong>Railway:</strong> sunucunun ve veritabanının barındırılması (bu metinde sayılan hesap, çalışma ve yapay zekâ verileri).</li>
           <li><strong>Google:</strong> Google ile giriş, AdSense reklamları, onay verirsen Google Analytics ziyaret istatistikleri ve yedek yapay zekâ modeli olarak Gemini.</li>
           <li>
-            <strong>Yapay zekâ sağlayıcıları:</strong> sohbet ve yazma istekleri önce NVIDIA&apos;ya gönderilir.
-            NVIDIA yanıt veremezse istek sırayla yedek sağlayıcılara (Groq, Google Gemini ve Vercel AI Gateway
-            üzerinden ilgili model sağlayıcısı) gider. Görsel yorumlama ve görsel üretme istekleri Vercel AI Gateway
+            <strong>Yapay zekâ sağlayıcıları:</strong> sohbet ve yazma istekleri önce Groq&apos;a gönderilir.
+            Groq yanıt veremez ya da gecikirse aynı istek yedek sağlayıcılara da (NVIDIA, Google Gemini ve Vercel AI
+            Gateway üzerinden ilgili model sağlayıcısı) gider. Görsel yorumlama ve görsel üretme istekleri Vercel AI Gateway
             üzerinden işlenir. Bu sağlayıcılara isteğin metni, sohbetin önceki mesajları, gerekirse görsel
             ve yanıtı kişiselleştirmek için görünen adın (yoksa kullanıcı adın) gönderilir; e-posta adresin ve
             şifren gönderilmez.
