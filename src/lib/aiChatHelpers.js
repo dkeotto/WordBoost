@@ -1,4 +1,5 @@
 const { AiChatThread } = require('../models');
+const { BADGES } = require('../constants/badges');
 const {
   CHAT_CONTEXT_MESSAGES,
   CHAT_SUMMARY_MIN_NEW,
@@ -117,14 +118,21 @@ function buildChatSystemPrompt(memorySummary, userDisplayName, userDoc) {
   const streak = Number(userDoc?.streak ?? 0);
   const known = Number(userDoc?.stats?.known ?? 0);
   const studied = Number(userDoc?.stats?.studied ?? 0);
-  const badges = Array.isArray(userDoc?.badges) ? userDoc.badges.join(", ") : "";
+  const owned = new Set(Array.isArray(userDoc?.badges) ? userDoc.badges : []);
+  const badgeList = (has) =>
+    Object.values(BADGES)
+      .filter((b) => owned.has(b.id) === has)
+      .map((b) => `rozet_${b.id} (${b.name})`)
+      .join(", ") || "Yok";
   const premiumStatus = userDoc?.premiumUntil ? "Premium Kullanıcı" : "Standart Kullanıcı";
   
   const fingerprint = [
     "",
     "## Kullanıcının WordBoost Sistem Verileri (Sistemde tüm verilere hakimsin)",
     `- Hesap Statüsü: ${premiumStatus}`,
-    `- Kazanılan Rozetler: ${badges || "Yok"}`,
+    `- Kazandığı rozetler: ${badgeList(true)}`,
+    `- Henüz kazanmadığı rozetler: ${badgeList(false)}`,
+    "- Bir rozetten söz ederken yalnızca kodunu yaz (ör. rozet_streak_3 rozetini kazandın). Ekranda kod yerine rozetin simgesi ve adı görünür; adını ayrıca yazma, tırnak ya da kod biçimi kullanma. Diğer sistem kodlarını yazma.",
     `- Günlük Seri: ${streak} gün (Ateşini canlı tutmasını sağla)`,
     `- Tamamen Bildiği Kelimeler: ${known} (Bunu kullanarak ona iltifat edebilir veya zorlayabilirsin)`,
     `- Çalıştığı Toplam Kelime / Oturum: ${studied}`,

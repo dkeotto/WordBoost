@@ -12,3 +12,22 @@ export const BADGES = {
   weekend_warrior: { id: 'weekend_warrior', icon: '🎉', name: 'Hafta Sonu Savaşçısı', desc: 'Hafta sonu çalışmayı ihmal etmedin.' },
   painter: { id: 'painter', icon: '🎨', name: 'Ressam', desc: 'İlk tablono tamamlayarak sanata olan ilgini gösterdin!' },
 };
+
+/** Rozetlerin çizgi simgeleri (emoji yerine). */
+const BADGE_ICONS = {
+  newbie: "sparkle",
+  streak_3: "flame",
+  streak_7: "bolt",
+  streak_30: "trophy",
+  known_100: "book",
+  known_500: "school",
+  known_1000: "crown",
+  night_owl: "star",
+  early_bird: "calendar",
+  weekend_warrior: "target",
+  painter: "palette",
+};
+
+export function badgeIcon(id) {
+  return BADGE_ICONS[id] || "trophy";
+}
