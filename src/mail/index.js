@@ -38,7 +38,7 @@ const transporter = nodemailer.createTransport({
 const MAIL_SEND_TIMEOUT_MS = 15000;
 
 /**
- * Resend HTTP API (?nerilen: bulut sunucularda SMTP yerine daha g?venilir teslimat)
+ * Resend HTTP API (Önerilen: bulut sunucularda SMTP yerine daha güvenilir teslimat)
  * https://resend.com/docs/api-reference/emails/send-email
  */
 async function sendMailViaResend({ to, subject, html, text }) {

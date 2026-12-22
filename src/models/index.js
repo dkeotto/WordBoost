@@ -33,6 +33,11 @@ const UserSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
   verificationCode: String,
   verificationCodeExpires: Date,
+  verificationAttempts: { type: Number, default: 0 },
+  verificationSends: { type: Number, default: 0 },
+  verificationWindowStart: Date,
+  /** Bundan önce verilmiş oturumlar geçersizdir (şifre sıfırlama). */
+  passwordChangedAt: Date,
   password: String,
   nickname: String,
   bio: { type: String, default: "" },

@@ -1,5 +1,5 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
 const {
   User,
   Classroom,
@@ -8,16 +8,15 @@ const {
   Announcement,
   CustomDeck,
   ProgressEvent,
-  WordStat,
   ActivityLog,
   ClassMembership,
   BADGES
 } = require('../models');
 const { requireAuth } = require('../middleware/auth');
-const { getAuthTokenFromHeader } = require('../lib/authToken');
 const { generateClassCode } = require('../lib/classCode');
 const { randomTempPassword } = require('../lib/randomPassword');
-const { JWT_SECRET } = require('../config');
+const { requireClassAccess } = require('../lib/classAccess');
+const { TZ } = require('../lib/adminInsights');
 
 const router = express.Router();
 
@@ -25,6 +24,16 @@ function ensureRole(user, role) {
   if (!user) return false;
   if (user.role === "admin") return true;
   return user.role === role;
+}
+
+/** Sınıfın son 90 günde en çok "bilmiyorum" dediği 10 kelime. */
+function failedWordsPipeline(studentIds, now = Date.now()) {
+  return [
+    { $match: { userId: { $in: studentIds }, ts: { $gte: new Date(now - 90 * 86400000) }, deltaUnknown: { $gt: 0 }, 'meta.term': { $type: 'string' } } },
+    { $group: { _id: { $toLower: '$meta.term' }, totalUnknown: { $sum: 1 } } },
+    { $sort: { totalUnknown: -1, _id: 1 } },
+    { $limit: 10 }
+  ];
 }
 
 function parseSimpleCsv(text) {
@@ -101,14 +110,10 @@ router.post('/classes/join', async (req, res) => {
 router.post('/classes/:id/import-csv', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (!ensureRole(user, "teacher")) return res.status(403).json({ error: "teacher_only" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
+  const { classroom } = access;
   try {
-    const classId = String(req.params.id || "").trim();
-    const classroom = await Classroom.findById(classId);
-    if (!classroom) return res.status(404).json({ error: "class_not_found" });
-    if (String(classroom.teacherId) !== String(user._id) && user.role !== "admin") {
-      return res.status(403).json({ error: "forbidden" });
-    }
 
     const csv = String(req.body?.csv || "").trim();
     if (!csv) return res.status(400).json({ error: "csv gerekli" });
@@ -206,14 +211,10 @@ router.get('/classes/me', async (req, res) => {
 router.get('/classes/:id/students', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (!ensureRole(user, "teacher")) return res.status(403).json({ error: "teacher_only" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
+  const { classroom } = access;
   try {
-    const id = String(req.params.id || "").trim();
-    const classroom = await Classroom.findById(id);
-    if (!classroom) return res.status(404).json({ error: "class_not_found" });
-    if (String(classroom.teacherId) !== String(user._id) && user.role !== "admin") {
-      return res.status(403).json({ error: "forbidden" });
-    }
     const mem = await ClassMembership.find({ classId: classroom._id }).lean();
     const ids = mem.map((m) => m.studentId);
     const students = await User.find({ _id: { $in: ids } })
@@ -228,13 +229,10 @@ router.get('/classes/:id/students', async (req, res) => {
 router.delete('/classes/:id', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (!ensureRole(user, "teacher")) return res.status(403).json({ error: "teacher_only" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
+  const { classroom } = access;
   try {
-    const classroom = await Classroom.findById(req.params.id);
-    if (!classroom) return res.status(404).json({ error: "Sınıf bulunamadı" });
-    if (String(classroom.teacherId) !== String(user._id) && user.role !== "admin") {
-      return res.status(403).json({ error: "Yetkisiz" });
-    }
     await Classroom.findByIdAndDelete(req.params.id);
     await ClassMembership.deleteMany({ classId: req.params.id });
     await Assignment.deleteMany({ classId: req.params.id });
@@ -247,16 +245,12 @@ router.delete('/classes/:id', async (req, res) => {
 router.get('/classes/:id/dashboard', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (!ensureRole(user, "teacher")) return res.status(403).json({ error: "teacher_only" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
+  const { classroom } = access;
   try {
-    const id = String(req.params.id || "").trim();
-    const classroom = await Classroom.findById(id);
-    if (!classroom) return res.status(404).json({ error: "class_not_found" });
-    if (String(classroom.teacherId) !== String(user._id) && user.role !== "admin") {
-      return res.status(403).json({ error: "forbidden" });
-    }
-    const memCount = await ClassMembership.countDocuments({ classId: classroom._id });
-    const recentActive = await User.find({ lastStudyDate: { $exists: true, $ne: null } })
+    const members = await ClassMembership.find({ classId: classroom._id }).lean();
+    const recentActive = await User.find({ _id: { $in: members.map((m) => m.studentId) }, lastStudyDate: { $exists: true, $ne: null } })
       .sort({ lastStudyDate: -1 })
       .limit(10)
       .select("username nickname avatar stats streak lastStudyDate")
@@ -264,7 +258,7 @@ router.get('/classes/:id/dashboard', async (req, res) => {
     res.json({
       ok: true,
       classroom: { id: classroom._id, name: classroom.name, code: classroom.code },
-      memberCount: memCount,
+      memberCount: members.length,
       recentActive
     });
   } catch (e) {
@@ -275,14 +269,10 @@ router.get('/classes/:id/dashboard', async (req, res) => {
 router.get('/classes/:id/analytics', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (!ensureRole(user, "teacher")) return res.status(403).json({ error: "teacher_only" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
+  const { classroom } = access;
   try {
-    const id = String(req.params.id || "").trim();
-    const classroom = await Classroom.findById(id);
-    if (!classroom) return res.status(404).json({ error: "class_not_found" });
-    if (String(classroom.teacherId) !== String(user._id) && user.role !== "admin") {
-      return res.status(403).json({ error: "forbidden" });
-    }
 
     const mem = await ClassMembership.find({ classId: classroom._id }).lean();
     const studentIds = mem.map((m) => m.studentId);
@@ -294,7 +284,7 @@ router.get('/classes/:id/analytics', async (req, res) => {
       { $match: { userId: { $in: studentIds }, ts: { $gte: since } } },
       {
         $group: {
-          _id: { day: { $dateToString: { date: "$ts", format: "%Y-%m-%d" } } },
+          _id: { day: { $dateToString: { date: "$ts", format: "%Y-%m-%d", timezone: TZ } } },
           attempts: { $sum: 1 },
           known: { $sum: "$deltaKnown" },
           unknown: { $sum: "$deltaUnknown" },
@@ -336,18 +326,11 @@ router.get('/classes/:id/analytics', async (req, res) => {
 router.get('/classes/:id/assignments', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  
+  const access = await requireClassAccess(req, res, user);
+  if (!access) return;
   try {
-    const classId = req.params.id;
-    const isTeacher = user.role === "teacher" || user.role === "admin";
-    
-    const classroom = await Classroom.findById(classId);
-    if (!classroom) return res.status(404).json({ error: "Sınıf bulunamadı" });
-    
-    if (!isTeacher) {
-      const membership = await ClassMembership.findOne({ classId, studentId: user._id });
-      if (!membership) return res.status(403).json({ error: "Bu sınıfa üye değilsiniz" });
-    }
+    const classId = access.classroom._id;
+    const isTeacher = access.canManage;
 
     const assignments = await Assignment.find({ classId }).sort({ createdAt: -1 }).lean();
     
@@ -382,16 +365,25 @@ router.get('/classes/:id/assignments', async (req, res) => {
 router.post('/classes/:id/assignments', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
 
   try {
-    const { title, taskType, targetCount, dueDate } = req.body;
+    const { title, taskType, targetCount, dueDate, rewardXp, customDeckId } = req.body;
     if (!title || !taskType || !targetCount || !dueDate) {
       return res.status(400).json({ error: "Eksik bilgi" });
     }
 
+    // Deste yalnızca bu sınıfınsa bağlanır
+    if (customDeckId && !(await CustomDeck.exists({ _id: String(customDeckId), classId: access.classroom._id }))) {
+      return res.status(400).json({ error: "Kelime destesi bulunamadı" });
+    }
+    const xp = Number(rewardXp ?? 50);
+
     const assignment = await Assignment.create({
-      classId: req.params.id,
+      classId: access.classroom._id,
+      rewardXp: Number.isFinite(xp) ? Math.min(1000, Math.max(0, Math.round(xp))) : 50,
+      customDeckId: customDeckId || undefined,
       title,
       taskType,
       targetCount: Number(targetCount),
@@ -408,7 +400,8 @@ router.post('/classes/:id/assignments', async (req, res) => {
 router.delete('/classes/:classId/assignments/:assignmentId', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
 
   try {
     const assignment = await Assignment.findById(req.params.assignmentId);
@@ -424,79 +417,22 @@ router.delete('/classes/:classId/assignments/:assignmentId', async (req, res) =>
   }
 });
 
-// POST /api/assignments/progress/increment
+// Ödev ilerlemesini artık /stats/update sayar. Bu uç, sayfası açık kalmış eski
+// sürümler hata almasın diye durur; hiçbir şeyi değiştirmez.
 router.post('/assignments/progress/increment', async (req, res) => {
-  const token = req.headers.authorization;
-  if (!token) return res.status(401).json({ error: "Token required" });
-
-  try {
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const { taskType, amount = 1 } = req.body;
-    if (!taskType) return res.status(400).json({ error: "taskType required" });
-
-    const memberships = await ClassMembership.find({ studentId: decoded.id });
-    if (memberships.length === 0) return res.json({ success: true, updated: 0 });
-
-    const classIds = memberships.map(m => m.classId);
-    const activeAssignments = await Assignment.find({
-      classId: { $in: classIds },
-      taskType: taskType,
-      dueDate: { $gt: new Date() }
-    });
-
-    let updatedCount = 0;
-    for (const assignment of activeAssignments) {
-      let progressDoc = await AssignmentProgress.findOne({ assignmentId: assignment._id, studentId: decoded.id });
-      
-      if (!progressDoc) {
-        progressDoc = new AssignmentProgress({
-          assignmentId: assignment._id,
-          studentId: decoded.id,
-          progress: 0,
-          isCompleted: false
-        });
-      }
-
-      if (!progressDoc.isCompleted) {
-        progressDoc.progress += amount;
-        if (progressDoc.progress >= assignment.targetCount) {
-          progressDoc.progress = assignment.targetCount;
-          progressDoc.isCompleted = true;
-          progressDoc.completedAt = new Date();
-          // AWARD XP
-          await User.findByIdAndUpdate(decoded.id, { $inc: { "stats.xp": assignment.rewardXp || 50 } });
-          
-          await ActivityLog.create({
-            classId: assignment.classId,
-            type: "assignment_complete",
-            studentId: decoded.id,
-            content: `🎯 Görevi tamamladı ve ${assignment.rewardXp || 50} XP kazandı! (${assignment.title})`
-          });
-        }
-        await progressDoc.save();
-        updatedCount++;
-      }
-    }
-
-    res.json({ success: true, updated: updatedCount });
-  } catch (err) {
-    console.error("Assignment increment error", err);
-    res.status(500).json({ error: err.message });
-  }
+  const user = await requireAuth(req, res, "_id");
+  if (!user) return;
+  res.json({ success: true, updated: 0 });
 });
 
 // GET /api/classes/:id/leaderboard
 router.get('/classes/:id/leaderboard', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
+  const access = await requireClassAccess(req, res, user);
+  if (!access) return;
   try {
-    const classId = req.params.id;
-    const isTeacher = user.role === "teacher" || user.role === "admin";
-    if (!isTeacher) {
-      const membership = await ClassMembership.findOne({ classId, studentId: user._id });
-      if (!membership) return res.status(403).json({ error: "Erişim engellendi" });
-    }
-    
+    const classId = access.classroom._id;
     const memberships = await ClassMembership.find({ classId }).populate({
        path: 'studentId',
        select: 'username nickname avatar stats'
@@ -517,8 +453,10 @@ router.get('/classes/:id/leaderboard', async (req, res) => {
 router.get('/classes/:id/announcements', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
+  const access = await requireClassAccess(req, res, user);
+  if (!access) return;
   try {
-    const classId = req.params.id;
+    const classId = access.classroom._id;
     const announcements = await Announcement.find({ classId }).sort({ createdAt: -1 }).populate("teacherId", "username avatar role");
     res.json({ items: announcements });
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -528,7 +466,8 @@ router.get('/classes/:id/announcements', async (req, res) => {
 router.post('/classes/:id/announcements', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
   try {
     const { content } = req.body;
     if (!content) return res.status(400).json({ error: "Boş mesaj!" });
@@ -549,9 +488,10 @@ router.post('/classes/:id/announcements', async (req, res) => {
 router.delete('/classes/:classId/announcements/:id', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
   try {
-    await Announcement.findByIdAndDelete(req.params.id);
+    await Announcement.deleteOne({ _id: req.params.id, classId: access.classroom._id });
     res.json({ success: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -560,6 +500,8 @@ router.delete('/classes/:classId/announcements/:id', async (req, res) => {
 router.get('/classes/:id/custom-decks', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
+  const access = await requireClassAccess(req, res, user);
+  if (!access) return;
   try {
     const decks = await CustomDeck.find({ classId: req.params.id }).populate('teacherId', 'username');
     res.json({ items: decks });
@@ -570,7 +512,8 @@ router.get('/classes/:id/custom-decks', async (req, res) => {
 router.post('/classes/:id/custom-decks', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
   try {
     const { name, terms } = req.body;
     if (!name || !terms || !Array.isArray(terms)) return res.status(400).json({ error: "Geçersiz veriler" });
@@ -583,9 +526,10 @@ router.post('/classes/:id/custom-decks', async (req, res) => {
 router.delete('/classes/:classId/custom-decks/:id', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
-  if (user.role !== "teacher" && user.role !== "admin") return res.status(403).json({ error: "Yetkisiz" });
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
   try {
-    await CustomDeck.findByIdAndDelete(req.params.id);
+    await CustomDeck.deleteOne({ _id: req.params.id, classId: access.classroom._id });
     res.json({ success: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -594,6 +538,8 @@ router.delete('/classes/:classId/custom-decks/:id', async (req, res) => {
 router.get('/classes/:id/activity-feed', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
+  const access = await requireClassAccess(req, res, user);
+  if (!access) return;
   try {
     const logs = await ActivityLog.find({ classId: req.params.id }).sort({ createdAt: -1 }).limit(50).populate('studentId', 'username avatar');
     res.json({ items: logs });
@@ -604,24 +550,14 @@ router.get('/classes/:id/activity-feed', async (req, res) => {
 router.get('/classes/:id/analytics/failed-words', async (req, res) => {
   const user = await requireAuth(req, res);
   if (!user) return;
+  const access = await requireClassAccess(req, res, user, { manage: true });
+  if (!access) return;
   try {
-    const isTeacher = user.role === "teacher" || user.role === "admin";
-    if (!isTeacher) return res.status(403).json({ error: "Sadece öğretmenler görebilir" });
-
-    const memberships = await ClassMembership.find({ classId: req.params.id });
-    const studentIds = memberships.map(m => m.studentId);
-    
-    const wordStats = await WordStat.aggregate([
-      { $match: { userId: { $in: studentIds }, unknown: { $gt: 0 } } },
-      { $group: { _id: "$wordTerm", totalUnknown: { $sum: "$unknown" } } },
-      { $sort: { totalUnknown: -1 } },
-      { $limit: 10 }
-    ]);
-    
-    res.json({ items: wordStats });
+    const memberships = await ClassMembership.find({ classId: access.classroom._id }).lean();
+    const items = await ProgressEvent.aggregate(failedWordsPipeline(memberships.map((m) => m.studentId)));
+    res.json({ items });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// --- AI Mode (Groq veya Anthropic; AI_PROVIDER / GROQ_API_KEY → createAiProvider) ---
-
 module.exports = router;
+module.exports.failedWordsPipeline = failedWordsPipeline;

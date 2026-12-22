@@ -52,7 +52,7 @@ if (process.env.RAILWAY_PUBLIC_DOMAIN) {
   const railwayUrl = `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`;
   if (!BACKEND_URL) BACKEND_URL = railwayUrl;
   if (!FRONTEND_URL) FRONTEND_URL = railwayUrl;
-  console.log("?? Railway Environment Detected");
+  console.log("Railway Environment Detected");
 }
 
 // Auto-detect Render
@@ -60,7 +60,7 @@ if (process.env.RENDER_EXTERNAL_URL) {
   const renderUrl = process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "");
   if (!BACKEND_URL) BACKEND_URL = renderUrl;
   if (!FRONTEND_URL) FRONTEND_URL = renderUrl;
-  console.log("?? Render Environment Detected");
+  console.log("Render Environment Detected");
 }
 
 // Defaults
@@ -92,10 +92,10 @@ function resolveGoogleOAuthCallbackUrl() {
 
 const GOOGLE_OAUTH_CALLBACK_URL = resolveGoogleOAuthCallbackUrl();
 
-console.log("?? Final Configuration:");
+console.log("Final Configuration:");
 console.log(`   - FRONTEND: ${FRONTEND_URL}`);
 console.log(`   - BACKEND: ${BACKEND_URL}`);
-console.log("?? Google OAuth redirect (callback) URL:", GOOGLE_OAUTH_CALLBACK_URL);
+console.log("Google OAuth redirect (callback) URL:", GOOGLE_OAUTH_CALLBACK_URL);
 
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || "").trim();
 const GOOGLE_CLIENT_SECRET = String(process.env.GOOGLE_CLIENT_SECRET || "").trim();

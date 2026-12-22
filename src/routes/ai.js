@@ -1,6 +1,5 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const jwt = require('jsonwebtoken');
 const {
   User,
   AiLog,
@@ -11,7 +10,7 @@ const {
   CHAT_MERGED_BODY_MAX,
 } = require('../models');
 const { aiLimiter } = require('../middleware/rateLimiters');
-const { getAuthTokenFromHeader } = require('../lib/authToken');
+const { requireAuth } = require('../middleware/auth');
 const { guardAiPromptLogging } = require('../lib/aiLogging');
 const { todayKey, applyDailyAiUsage, isFreeAiAllowed } = require('../lib/aiUsage');
 const { hasUnlimitedAiMode, isPremiumUser } = require('../lib/premium');
@@ -35,17 +34,13 @@ const {
   maybeAutoTitleChatThread,
   chatApiMessageSlice,
 } = require('../lib/aiChatHelpers');
-const { JWT_SECRET } = require('../config');
 
 const router = express.Router();
 
 router.post('/ai/write', aiLimiter, async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     const premium = hasUnlimitedAiMode(user);
     const FREE_LIMIT = 3;
@@ -115,11 +110,8 @@ router.post('/ai/write', aiLimiter, async (req, res) => {
 
 router.post('/ai/rewrite', aiLimiter, async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     const premium = hasUnlimitedAiMode(user);
     const FREE_LIMIT = 3;
@@ -226,11 +218,8 @@ router.post('/ai/write/stream', aiLimiter, async (req, res) => {
     aborted = true;
   });
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     const premium = hasUnlimitedAiMode(user);
     const FREE_LIMIT = 3;
@@ -326,11 +315,8 @@ router.post('/ai/rewrite/stream', aiLimiter, async (req, res) => {
     aborted = true;
   });
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     const premium = hasUnlimitedAiMode(user);
     const FREE_LIMIT = 3;
@@ -441,18 +427,9 @@ router.post('/ai/rewrite/stream', aiLimiter, async (req, res) => {
 
 // --- AI Sohbet (Premium veya AI+; çoklu thread + dosya ekleri + bellek özeti) ---
 async function loadAiChatUser(req, res) {
-  const token = req.headers.authorization;
-  if (!token) {
-    res.status(401).json({ error: "Token gerekli" });
-    return null;
-  }
+  const user = await requireAuth(req, res);
+  if (!user) return null;
   try {
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) {
-      res.status(404).json({ error: "Kullanıcı bulunamadı" });
-      return null;
-    }
     if (!hasUnlimitedAiMode(user)) {
       res.status(403).json({
         error: "ai_chat_premium_required",

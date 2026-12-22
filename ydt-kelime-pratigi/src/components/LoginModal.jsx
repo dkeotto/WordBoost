@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getGoogleAuthUrl } from "../utils/backendOrigin";
 import { readResponseJson } from "../utils/httpJson";
+import { apiUrl } from "../utils/apiUrl";
 import "./sections/screens.css";
 
 export default function LoginModal({ onLogin, onClose }) {
@@ -36,7 +37,7 @@ export default function LoginModal({ onLogin, onClose }) {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/login", {
+      const res = await fetch(apiUrl("/api/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: loginIdentifier, password: loginPassword })
@@ -62,7 +63,7 @@ export default function LoginModal({ onLogin, onClose }) {
         return;
       }
 
-      alert("Giriş başarısız. Bilgileri kontrol edin.");
+      alert(data.message || data.error || "Giriş başarısız. Bilgileri kontrol edin.");
     } catch (e) {
       alert(e?.message || "Bağlantı hatası");
     } finally {
@@ -81,7 +82,7 @@ export default function LoginModal({ onLogin, onClose }) {
     setRegisterErrorDetail("");
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/register", {
+      const res = await fetch(apiUrl("/api/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: regUsername, email: regEmail, password: regPassword })
@@ -94,14 +95,13 @@ export default function LoginModal({ onLogin, onClose }) {
         data = {};
       }
 
-      // Backend metnindeki encoding sorunlarını kullanıcıya yansıtma.
       if (!res.ok) {
         if (res.status === 503 || res.status >= 500) {
           setRegisterError("mail_failed");
           const d = typeof data.detail === "string" ? data.detail : "";
           setRegisterErrorDetail(d.length > 400 ? d.slice(0, 400) + "…" : d);
         } else {
-          alert("Kayıt başarısız. Bilgileri kontrol edip tekrar deneyin.");
+          alert(data.message || data.error || "Kayıt başarısız. Bilgileri kontrol edip tekrar deneyin.");
         }
         return;
       }
@@ -140,7 +140,7 @@ export default function LoginModal({ onLogin, onClose }) {
         .trim()
         .toLowerCase();
       const codeNorm = String(verifyCode || "").replace(/\s/g, "");
-      const res = await fetch("/api/verify-email", {
+      const res = await fetch(apiUrl("/api/verify-email"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: emailNorm, code: codeNorm })
@@ -152,7 +152,7 @@ export default function LoginModal({ onLogin, onClose }) {
         alert("Hesabınız doğrulandı! Giriş yapılıyor...");
         onLogin({ ...data.user, token: data.token });
       } else {
-        alert(data.error || "Doğrulama başarısız");
+        alert(data.message || data.error || "Doğrulama başarısız");
       }
     } catch (e) {
       alert(e?.message || "Bağlantı hatası");
@@ -170,7 +170,7 @@ export default function LoginModal({ onLogin, onClose }) {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/forgot-password", {
+      const res = await fetch(apiUrl("/api/forgot-password"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: verifyEmail })
@@ -182,7 +182,7 @@ export default function LoginModal({ onLogin, onClose }) {
         alert("Sıfırlama kodu gönderildi.");
         setActiveTab("reset");
       } else {
-        alert(data.error || "İşlem başarısız");
+        alert(data.message || data.error || "İşlem başarısız");
       }
     } catch (e) {
       alert(e?.message || "Bağlantı hatası");
@@ -200,7 +200,7 @@ export default function LoginModal({ onLogin, onClose }) {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/reset-password", {
+      const res = await fetch(apiUrl("/api/reset-password"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: verifyEmail, code: verifyCode, newPassword })
@@ -212,7 +212,7 @@ export default function LoginModal({ onLogin, onClose }) {
         alert("Şifreniz başarıyla güncellendi. Giriş yapabilirsiniz.");
         setActiveTab("login");
       } else {
-        alert(data.error || "Sıfırlama başarısız");
+        alert(data.message || data.error || "Sıfırlama başarısız");
       }
     } catch (e) {
       alert(e?.message || "Bağlantı hatası");
@@ -342,7 +342,7 @@ export default function LoginModal({ onLogin, onClose }) {
               />
               <input
                 type="password"
-                placeholder="Şifre"
+                placeholder="Şifre (en az 8 karakter)"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
                 style={{ letterSpacing: 'normal' }}

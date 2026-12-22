@@ -59,24 +59,23 @@ function createApp() {
       clientSecret: GOOGLE_CLIENT_SECRET || "GOOGLE_CLIENT_SECRET_BURAYA",
       callbackURL: GOOGLE_OAUTH_CALLBACK_URL,
       passReqToCallback: true,
-      proxy: true // Railway/Render i?in gerekli
+      proxy: true // Railway/Render için gerekli
     },
     async (req, accessToken, refreshToken, profile, done) => {
       try {
-        console.log("?? Google Profile:", profile.displayName, profile.id);
 
-        // 1. ?nce Google ID ile ara
+        // 1. Önce Google ID ile ara
         let user = await User.findOne({ googleId: profile.id });
         if (user) return done(null, user);
 
-        // 2. Email ile ara (Hesap e?le?tirme)
+        // 2. Email ile ara (hesap eşleştirme)
         const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
         if (email) {
           user = await User.findOne({ email });
           if (user) {
             // Mevcut hesaba Google ID ekle
             user.googleId = profile.id;
-            // E?er avatar yoksa Google avatar?n? ekle
+            // Avatar yoksa Google avatarını ekle ("??" eski bozuk varsayılan)
             if (!user.avatar || user.avatar === '??') {
                user.avatar = profile.photos && profile.photos[0] ? profile.photos[0].value : user.avatar;
             }
@@ -85,7 +84,7 @@ function createApp() {
           }
         }
 
-        // 3. Yeni Kullan?c? Olu?tur
+        // 3. Yeni kullanıcı oluştur
         const baseUsername = email ? email.split('@')[0] : profile.displayName.replace(/\s+/g, '').toLowerCase();
         let finalUsername = baseUsername;
         let counter = 1;
@@ -98,7 +97,7 @@ function createApp() {
           googleId: profile.id,
           username: finalUsername,
           email: email, // Email kaydet
-          isVerified: true, // Google ile gelenler otomatik onayl?
+          isVerified: true, // Google ile gelenler otomatik onaylı
           nickname: profile.displayName,
           avatar: profile.photos && profile.photos[0] ? profile.photos[0].value : `https://api.dicebear.com/7.x/adventurer/svg?seed=${finalUsername}&backgroundColor=b6e3f4,c0aede,d1d4f9`,
           badges: [BADGES.NEWBIE.id],
@@ -132,15 +131,14 @@ function createApp() {
   );
 
   app.get('/auth/google/callback', (req, res, next) => {
-    console.log("?? Google Callback Hit:", req.url);
     passport.authenticate('google', (err, user, info) => {
       if (err) {
         console.error("Google Auth Error:", err);
-        // Hata durumunda frontend'e y?nlendir
+        // Hata durumunda frontend'e yönlendir
         return res.redirect(`${FRONTEND_URL}/?error=auth_error`);
       }
       if (!user) {
-        // Kullan?c? iptal ettiyse veya kullan?c? bulunamad?ysa
+        // Kullanıcı iptal ettiyse veya bulunamadıysa
         return res.redirect(`${FRONTEND_URL}/?error=auth_cancel`);
       }
 
@@ -190,7 +188,7 @@ function createApp() {
       const payload = {
         reqId: req.id,
         method: req.method,
-        url: req.url,
+        url: req.url.split('?')[0], // sorgu kısmı giriş kodu gibi gizli değerler taşıyabilir
         status: res.statusCode,
         ms: Date.now() - start,
       };

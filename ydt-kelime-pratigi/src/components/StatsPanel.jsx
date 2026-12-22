@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 
-const StatsPanel = memo(({ stats, resetStats, isInRoom, practiceLevel, setPracticeLevel }) => (
+const StatsPanel = memo(({ stats, resetStats, canChangeLevel, practiceLevel, setPracticeLevel }) => (
     <div className="stats-container">
       <div className="stats">
         <div className="stat">
@@ -21,7 +21,7 @@ const StatsPanel = memo(({ stats, resetStats, isInRoom, practiceLevel, setPracti
         </button>
       </div>
 
-      {!isInRoom && (
+      {canChangeLevel && (
         <div className="level-selector-embedded">
           <label>Çalışma Seviyesi:</label>
           <select 

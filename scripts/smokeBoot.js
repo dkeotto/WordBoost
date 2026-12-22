@@ -8,6 +8,9 @@ const repoRoot = path.join(__dirname, '..');
 
 const PORT = Number(process.env.SMOKE_PORT || 31337);
 process.env.PORT = String(PORT);
+// Yönetici bilgisi yokken panel girişinin kapalı kaldığı denetlenir (.env'den de gelmesin)
+process.env.ADMIN_USERNAME = '';
+process.env.ADMIN_PASSWORD = '';
 process.env.MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/smoke';
 process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 
@@ -174,7 +177,7 @@ function postJson(p, obj) {
       if (!portal || portal.status !== 401) fails.push('portal-link != 401');
       if (!register || register.status !== 400) fails.push('register != 400');
       if (!forgot || forgot.status !== 404) fails.push('forgot-password != 404');
-      if (!reset || reset.status !== 404) fails.push('reset-password != 404');
+      if (!reset || reset.status !== 400) fails.push('reset-password != 400');
       if (!verifyEmail || verifyEmail.status !== 400) fails.push('verify-email != 400');
       if (!profile || profile.status !== 401) fails.push('profile != 401');
       if (!me || me.status !== 401) fails.push('me != 401');
@@ -194,8 +197,8 @@ function postJson(p, obj) {
       if (!adminSummary || adminSummary.status !== 401) fails.push('admin/summary != 401');
       if (!adminAiProviders || adminAiProviders.status !== 401) fails.push('admin/ai-providers != 401');
       if (!adminWords || adminWords.status !== 401) fails.push('admin/words != 401');
-      if (!adminLogin || adminLogin.status !== 401) fails.push('admin/login != 401');
-      if (!roomsCreate || roomsCreate.status !== 400) fails.push('rooms create != 400');
+      if (!adminLogin || adminLogin.status !== 503) fails.push('admin/login (ayarsız) != 503');
+      if (!roomsCreate || roomsCreate.status !== 404) fails.push('rooms create (kaldırıldı) != 404');
       if (!corsBad || corsBad.status !== 403) fails.push('CORS evil origin != 403');
       if (!corsGood || corsGood.status !== 200) fails.push('CORS site origin != 200');
       if (!searchArray || searchArray.status !== 200 || searchArray.body !== '[]') fails.push('users/search object q != []');

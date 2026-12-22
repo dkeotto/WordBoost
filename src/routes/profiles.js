@@ -1,27 +1,25 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const models = require('../models');
-const { User, WordStat, ProgressEvent, BADGES } = models;
+const { User, WordStat, ProgressEvent } = models;
+const { requireAuth } = require('../middleware/auth');
+const { CLIENT_AWARDABLE_BADGES, normalizeAnswer, nextStreak, newlyEarnedBadges } = require('../lib/studyStats');
+const { recordAssignmentProgress, taskTypeForModule } = require('../lib/assignmentProgress');
 const { deleteUserData } = require('../lib/accountDeletion');
-const { getAuthTokenFromHeader } = require('../lib/authToken');
 const { isPremiumUser } = require('../lib/premium');
 const { pushAdminError } = require('../state');
-const { JWT_SECRET } = require('../config');
 const { buildUserSearchFilter, buildProfileLookup } = require('../lib/userSearch');
-const { searchLimiter } = require('../middleware/rateLimiters');
+const { searchLimiter, answerLimiter } = require('../middleware/rateLimiters');
 
 const router = express.Router();
+
+/** Eski kayıtlarda bozuk varsayılan avatar ("??") kalmış olabilir; istemci boşta baş harf gösterir. */
+const cleanAvatar = (avatar) => (avatar && avatar !== "??" ? avatar : "");
 
 // DELETE PROFILE
 router.delete('/profile', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-
-    if (!user) return res.status(404).json({ error: "Kullan?c? bulunamad?" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     await deleteUserData(user._id, models);
     res.json({ success: true, message: "Hesap silindi" });
@@ -34,21 +32,13 @@ router.delete('/profile', async (req, res) => {
 
 router.get('/profile', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-
-    if (!token) {
-      return res.status(401).json({ error: "Token gerekli" });
-    }
-
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     res.json({
       username: user.username,
       nickname: user.nickname || user.username,
-      avatar: user.avatar || "??",
+      avatar: cleanAvatar(user.avatar),
       bio: user.bio || "",
       stats: user.stats,
       streak: user.streak,
@@ -69,11 +59,8 @@ router.get('/profile', async (req, res) => {
 
 router.get('/me', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id).select("username nickname email avatar bio stats streak badges role premiumUntil paddleCustomerId entitlements aiUsage createdAt isVerified wrongWords favorites moduleStats practiceHistory");
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res, "username nickname email avatar bio stats streak badges role premiumUntil paddleCustomerId entitlements aiUsage createdAt isVerified wrongWords favorites moduleStats practiceHistory");
+    if (!user) return;
     res.json({
       ok: true,
       user: {
@@ -81,7 +68,7 @@ router.get('/me', async (req, res) => {
         username: user.username,
         nickname: user.nickname || user.username,
         email: user.email || null,
-        avatar: user.avatar || "??",
+        avatar: cleanAvatar(user.avatar),
         bio: user.bio || "",
         isVerified: Boolean(user.isVerified),
         role: user.role || "student",
@@ -106,53 +93,56 @@ router.get('/me', async (req, res) => {
 
 router.post('/profile/sync', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
-    const { wrongWords, favorites, moduleStats, practiceHistory, stats } = req.body;
+    // Puan (stats) buradan kabul edilmez; yalnızca /stats/update sayar.
+    const { wrongWords, favorites, moduleStats, practiceHistory } = req.body;
+    const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+    const set = {};
+    if (Array.isArray(wrongWords)) set.wrongWords = wrongWords.slice(0, 10000);
+    if (isObject(favorites)) set.favorites = favorites;
+    if (isObject(moduleStats)) set.moduleStats = moduleStats;
+    // Geçmiş en yeniden eskiye sıralıdır; sınır aşılınca en eskiler düşer.
+    if (Array.isArray(practiceHistory)) set.practiceHistory = practiceHistory.slice(0, 1000);
 
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
-
-    if (Array.isArray(wrongWords)) user.wrongWords = wrongWords;
-    if (typeof favorites === "object" && favorites !== null) user.favorites = favorites;
-    if (typeof moduleStats === "object" && moduleStats !== null) user.moduleStats = moduleStats;
-    if (Array.isArray(practiceHistory)) {
-      user.practiceHistory = practiceHistory.slice(-1000);
-    }
-    if (typeof stats === "object" && stats !== null) {
-      user.stats = { ...user.stats.toObject(), ...stats };
-    }
-
-    await user.save();
+    if (Object.keys(set).length > 0) await User.updateOne({ _id: user._id }, { $set: set });
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: "Sync error: " + err.message });
+    console.error("Sync error:", err);
+    res.status(500).json({ error: "İlerleme kaydedilemedi" });
+  }
+});
+
+/** Kullanıcının "Sıfırla" düğmesi: sayaçlar sıfırlanır, seri ve XP korunur. */
+router.post('/stats/reset', async (req, res) => {
+  const user = await requireAuth(req, res, "stats");
+  if (!user) return;
+  try {
+    await User.updateOne({ _id: user._id }, { $set: { "stats.studied": 0, "stats.known": 0, "stats.unknown": 0 } });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Stats reset error:", err);
+    res.status(500).json({ error: "Sayaçlar sıfırlanamadı" });
   }
 });
 
 router.post('/profile/update', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
+    const user = await requireAuth(req, res);
+    if (!user) return;
     const { nickname, bio, avatar, username } = req.body;
 
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullan?c? bulunamad?" });
-
-    // Username de?i?imi ve unique kontrol?
+    // Kullanıcı adı değişimi ve benzersizlik kontrolü
     if (username && username !== user.username) {
-      // Format kontrol? (bo?luk olmamal?, min 3 karakter)
+      // Boşluk olmamalı, en az 3 karakter
       if (username.length < 3 || /\s/.test(username)) {
-        return res.status(400).json({ error: "Kullan?c? ad? en az 3 karakter olmal? ve bo?luk i?ermemelidir." });
+        return res.status(400).json({ error: "Kullanıcı adı en az 3 karakter olmalı ve boşluk içermemelidir." });
       }
 
       const existing = await User.findOne({ username });
       if (existing) {
-        return res.status(400).json({ error: "Bu kullan?c? ad? zaten al?nm??." });
+        return res.status(400).json({ error: "Bu kullanıcı adı zaten alınmış." });
       }
       user.username = username;
     }
@@ -175,24 +165,19 @@ router.post('/profile/update', async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Update error: " + err.message });
+    res.status(500).json({ error: "Profil güncellenemedi" });
   }
 });
 
 router.post('/profile/badge', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
+    const user = await requireAuth(req, res);
+    if (!user) return;
     const { badgeId } = req.body;
 
-    if (!badgeId || !Object.values(BADGES).find(b => b.id === badgeId)) {
+    if (!CLIENT_AWARDABLE_BADGES.includes(badgeId)) {
         return res.status(400).json({ error: "Geçersiz rozet id'si" });
     }
-
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
 
     if (!user.badges.includes(badgeId)) {
         user.badges.push(badgeId);
@@ -257,17 +242,17 @@ router.get('/users/:username', async (req, res) => {
 
 router.get('/leaderboard', async (req, res) => {
   try {
-    // STREAK'e g?re s?rala (?nce en y?ksek seri, sonra en ?ok bilinen kelime)
+    // Önce en yüksek seri, sonra en çok bilinen kelime
     const users = await User.find({
       username: { $exists: true, $ne: "" },
       "stats.known": { $exists: true },
-      isVerified: true // Sadece do?rulanm?? kullan?c?lar
+      isVerified: true // Sadece doğrulanmış kullanıcılar
     })
       .sort({ "streak": -1, "stats.known": -1 }) // ?nce seri, sonra puan
       .limit(50)
       .select("username nickname avatar stats badges streak premiumUntil");
 
-    // Bo? kullan?c?lar? filtrele (ek g?venlik)
+    // Boş kullanıcıları filtrele (ek güvenlik)
     const filteredUsers = users
       .filter((u) => u.username && u.username.trim().length > 0)
       .map((u) => ({
@@ -288,142 +273,91 @@ router.get('/leaderboard', async (req, res) => {
   }
 });
 
-router.post('/stats/update', async (req, res) => {
+async function countWordAnswer(wordTerm, known) {
+  const term = typeof wordTerm === 'string' ? wordTerm.trim() : '';
+  if (!term || term.length >= 200) return;
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
+    await WordStat.findOneAndUpdate(
+      { termNorm: term.toLowerCase() },
+      { $inc: known ? { knownCount: 1 } : { unknownCount: 1 }, $setOnInsert: { term } },
+      { upsert: true }
+    );
+  } catch (e) {
+    console.error('WordStat update:', e);
+    pushAdminError(e.message, { where: 'WordStat' });
+  }
+}
 
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const { studied, known, unknown, wordTerm } = req.body;
+/** Tek bir cevabı kaydeder: sayaç, seri, rozet, sınıf analizi ve ödev ilerlemesi. */
+router.post('/stats/update', answerLimiter, async (req, res) => {
+  const user = await requireAuth(req, res, "streak lastStudyDate");
+  if (!user) return;
+  try {
+    const answer = normalizeAnswer(req.body);
+    if (!answer) return res.status(400).json({ error: "Geçersiz cevap" });
+    const { wordTerm } = req.body;
+    const module = String(req.body.module || "").slice(0, 40);
+    const now = new Date();
 
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullan?c? bulunamad?" });
+    // $inc: aynı anda gelen cevaplar birbirinin sayısını ezmez.
+    let updated = await User.findByIdAndUpdate(user._id, {
+      $inc: { "stats.studied": 1, "stats.known": answer.known, "stats.unknown": answer.unknown },
+      $set: { streak: nextStreak(user, now), lastStudyDate: now },
+    }, { returnDocument: 'after' }).select("stats streak badges");
+    if (!updated) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
 
-    // Stats g?ncelle
-    if (studied) user.stats.studied += studied;
-    if (known) user.stats.known += known;
-    if (unknown) user.stats.unknown += unknown;
-
-    if (wordTerm && typeof wordTerm === 'string') {
-      const tn = wordTerm.trim().toLowerCase();
-      if (tn.length > 0 && tn.length < 200) {
-        try {
-          if (unknown) {
-            await WordStat.findOneAndUpdate(
-              { termNorm: tn },
-              { $inc: { unknownCount: 1 }, $setOnInsert: { term: wordTerm.trim() } },
-              { upsert: true }
-            );
-          } else if (known) {
-            await WordStat.findOneAndUpdate(
-              { termNorm: tn },
-              { $inc: { knownCount: 1 }, $setOnInsert: { term: wordTerm.trim() } },
-              { upsert: true }
-            );
-          }
-        } catch (e) {
-          console.error('WordStat update:', e);
-          pushAdminError(e.message, { where: 'WordStat' });
-        }
-      }
+    const newBadges = newlyEarnedBadges(updated, now);
+    if (newBadges.length > 0) {
+      updated = await User.findByIdAndUpdate(user._id,
+        { $addToSet: { badges: { $each: newBadges.map((b) => b.id) } } },
+        { returnDocument: 'after' }).select("stats streak badges");
     }
 
-    // Streak Logic
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    let lastStudy = user.lastStudyDate ? new Date(user.lastStudyDate) : null;
-    if (lastStudy) lastStudy.setHours(0, 0, 0, 0);
+    await countWordAnswer(wordTerm, answer.known);
 
-    if (!lastStudy) {
-      // ?lk defa ?al???yor
-      user.streak = 1;
-      user.lastStudyDate = new Date();
-    } else if (today.getTime() === lastStudy.getTime()) {
-      // Bug?n zaten ?al??m??, streak de?i?mez
-      user.lastStudyDate = new Date();
-    } else if (today.getTime() === lastStudy.getTime() + 86400000) {
-      // D?n ?al??m??, streak artar
-      user.streak += 1;
-      user.lastStudyDate = new Date();
-    } else {
-      // D?nden ?nce ?al??m??, streak s?f?rlan?r (veya 1 olur)
-      user.streak = 1;
-      user.lastStudyDate = new Date();
-    }
-
-    // Badge Logic
-    const newBadges = [];
-    const checkBadge = (id, condition) => {
-      if (condition && !user.badges.includes(id)) {
-        user.badges.push(id);
-        newBadges.push(BADGES[Object.keys(BADGES).find(k => BADGES[k].id === id)]);
-      }
-    };
-
-    checkBadge(BADGES.STREAK_3.id, user.streak >= 3);
-    checkBadge(BADGES.STREAK_7.id, user.streak >= 7);
-    checkBadge(BADGES.STREAK_30.id, user.streak >= 30);
-    checkBadge(BADGES.KNOWN_100.id, user.stats.known >= 100);
-    checkBadge(BADGES.KNOWN_500.id, user.stats.known >= 500);
-    checkBadge(BADGES.KNOWN_1000.id, user.stats.known >= 1000);
-
-    // Time based badges
-    const hour = new Date().getHours();
-    const day = new Date().getDay(); // 0 = Sunday, 6 = Saturday
-
-    if (hour >= 0 && hour < 5) checkBadge(BADGES.NIGHT_OWL.id, true);
-    if (hour >= 5 && hour < 9) checkBadge(BADGES.EARLY_BIRD.id, true);
-    if (day === 0 || day === 6) checkBadge(BADGES.WEEKEND_WARRIOR.id, true);
-
-    await user.save();
-
-    // progress event (for classroom analytics)
+    // Yan kayıtlar başarısız olsa da cevap sayılmıştır.
     try {
-      const dk = known ? Number(known) : 0;
-      const du = unknown ? Number(unknown) : 0;
-      if (dk || du) {
-        await ProgressEvent.create({
-          userId: user._id,
-          activityType: "word_answer",
-          module: "words",
-          level: String(req.body?.level || user?.lastLevel || ""),
-          deltaKnown: dk,
-          deltaUnknown: du,
-          meta: wordTerm ? { term: String(wordTerm).slice(0, 80) } : {},
-          ts: new Date()
-        });
-      }
-    } catch (_) {}
+      await ProgressEvent.create({
+        userId: user._id,
+        activityType: "word_answer",
+        module: module || "words",
+        level: String(req.body.level || "").slice(0, 10),
+        deltaKnown: answer.known,
+        deltaUnknown: answer.unknown,
+        meta: wordTerm ? { term: String(wordTerm).slice(0, 80) } : {},
+        ts: now
+      });
+      await recordAssignmentProgress(user._id, taskTypeForModule(module), now);
+    } catch (e) {
+      console.error('Progress record error:', e);
+      pushAdminError(e.message, { where: 'stats/update progress' });
+    }
 
-    res.json({ 
-      success: true, 
-      stats: user.stats, 
-      streak: user.streak, 
-      badges: user.badges,
-      newBadges 
+    res.json({
+      success: true,
+      stats: updated.stats,
+      streak: updated.streak,
+      badges: updated.badges,
+      newBadges
     });
-
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Stats update error" });
+    res.status(500).json({ error: "Cevap kaydedilemedi" });
   }
 });
 
-router.post('/progress/event', async (req, res) => {
+router.post('/progress/event', answerLimiter, async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res);
+    if (!user) return;
 
     const activityType = String(req.body?.activityType || "").trim();
     if (!activityType) return res.status(400).json({ error: "activityType gerekli" });
     const module = String(req.body?.module || "").trim();
     const level = String(req.body?.level || "").trim();
-    const deltaKnown = parseInt(req.body?.deltaKnown || 0, 10) || 0;
-    const deltaUnknown = parseInt(req.body?.deltaUnknown || 0, 10) || 0;
+    const answer = normalizeAnswer(req.body && { known: req.body.deltaKnown, unknown: req.body.deltaUnknown });
+    const deltaKnown = answer?.known || 0;
+    const deltaUnknown = answer?.unknown || 0;
     const meta = req.body?.meta && typeof req.body.meta === "object" ? req.body.meta : {};
 
     await ProgressEvent.create({
