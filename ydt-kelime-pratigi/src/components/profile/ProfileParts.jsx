@@ -1,26 +1,8 @@
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
+import { badgeIcon } from "../../constants/badges";
 import { avatarKind } from "../../utils/profileStats";
 import { pathForView, canonicalUrl } from "../../seo/routes";
-
-/** Rozetlerin çizgi simgeleri (emoji yerine). */
-const BADGE_ICONS = {
-  newbie: "sparkle",
-  streak_3: "flame",
-  streak_7: "bolt",
-  streak_30: "trophy",
-  known_100: "book",
-  known_500: "school",
-  known_1000: "crown",
-  night_owl: "star",
-  early_bird: "calendar",
-  weekend_warrior: "target",
-  painter: "palette",
-};
-
-function badgeIcon(id) {
-  return BADGE_ICONS[id] || "trophy";
-}
 
 const nf = new Intl.NumberFormat("tr-TR");
 const fmt = (n) => nf.format(n || 0);

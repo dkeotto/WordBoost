@@ -35,6 +35,25 @@ const MarkdownImage = ({ src, alt, ...props }) => {
   );
 };
 
+/** Sohbetteki rozet: profildeki simgesi ve Türkçe adı. */
+function ChatBadge({ badge }) {
+  const info = BADGES[badge];
+  if (!info) return null;
+  return (
+    <span className="ai-chat-badge" title={info.desc}>
+      <span className="ai-chat-badge-icon">
+        <Icon name={badgeIcon(badge)} size={14} />
+      </span>
+      {info.name}
+    </span>
+  );
+}
+
+const MD_PLUGINS = [remarkBadges];
+const MD_COMPONENTS = { img: MarkdownImage, "wb-badge": ChatBadge };
+
+import { BADGES, badgeIcon } from "../constants/badges";
+import { remarkBadges, hidePartialBadge, badgesToNames } from "../utils/chatBadges";
 import { apiUrl } from "../utils/apiUrl";
 import { readResponseJson } from "../utils/httpJson";
 import { hasUnlimitedAiClient } from "../utils/premiumDisplay";
@@ -702,7 +721,7 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                 disabled={busy}
               >
                 <span className="ai-chat-thread-item-title">{th.title || "Sohbet"}</span>
-                {th.preview ? <span className="ai-chat-thread-item-preview">{th.preview}</span> : null}
+                {th.preview ? <span className="ai-chat-thread-item-preview">{badgesToNames(hidePartialBadge(th.preview))}</span> : null}
               </button>
               <button
                 type="button"
@@ -784,7 +803,7 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
               onClick={() => {
                 const lastAssistant = [...(messages || [])].reverse().find((m) => m.role === "assistant");
                 if (!lastAssistant) return;
-                downloadPdf(threadTitle || "AI sohbet", lastAssistant.content || "");
+                downloadPdf(threadTitle || "AI sohbet", badgesToNames(lastAssistant.content));
               }}
               disabled={!messages.some((m) => m.role === "assistant")}
               title="Son yanıtı PDF olarak indir"
@@ -876,7 +895,8 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                     <div className="ai-chat-md">
                       <ReactMarkdown
                         urlTransform={customUrlTransform}
-                        components={{ img: MarkdownImage }}
+                        remarkPlugins={MD_PLUGINS}
+                        components={MD_COMPONENTS}
                       >
                         {m.content || ""}
                       </ReactMarkdown>
@@ -909,7 +929,9 @@ export default function AiChatView({ user, onGoPremium, onGoWriting }) {
                 <div className="ai-chat-bubble ai-chat-bubble--assistant ai-chat-bubble--streaming">
                   <WordyAssistantLabel />
                   <div className="ai-chat-md">
-                    <ReactMarkdown>{streamingText}</ReactMarkdown>
+                    <ReactMarkdown remarkPlugins={MD_PLUGINS} components={MD_COMPONENTS}>
+                      {hidePartialBadge(streamingText)}
+                    </ReactMarkdown>
                   </div>
                 </div>
               ) : null}
