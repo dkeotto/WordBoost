@@ -31,6 +31,9 @@ const transporter = nodemailer.createTransport({
   tls: {
     rejectUnauthorized: false
   },
+  // Varsayılan 2 dakika: şifre sıfırlama isteği o kadar bekletilmesin.
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
   debug: process.env.NODE_ENV !== 'production',
   logger: process.env.NODE_ENV !== 'production'
 });

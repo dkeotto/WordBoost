@@ -47,7 +47,8 @@ async function startServer() {
     } catch (e) {
       logger.warn({ err: e?.message || e }, '[ai-chat] syncIndexes');
     }
-    await ensureMailTransport();
+    // Beklenmez: SMTP kapalıysa bu deneme sürerken site açılamıyordu. Hata fırlatmaz, sonucu loga yazar.
+    ensureMailTransport();
 
     // CLEANUP GHOST USERS & UNVERIFIED USERS
     try {
