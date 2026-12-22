@@ -85,6 +85,14 @@ function recordRateLimit(id, err) {
   globalState.lastRequest = { provider: id, at: now, rateLimited: true };
 }
 
+/** Yavaş kalan modeli `ms` boyunca sona atar. */
+function deprioritize(id, ms, message) {
+  const s = ensureLeg(id);
+  s.lastErrorAt = Date.now();
+  s.lastErrorMessage = String(message || "yavaş").slice(0, 280);
+  s.rateLimitedUntil = s.lastErrorAt + ms;
+}
+
 function getRateLimitedUntil(id) {
   return ensureLeg(id).rateLimitedUntil || 0;
 }
@@ -137,6 +145,7 @@ module.exports = {
   recordSuccess,
   recordError,
   recordRateLimit,
+  deprioritize,
   getRateLimitedUntil,
   initAiMetricsMeta,
   getAiAdminSnapshot,

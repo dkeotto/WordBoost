@@ -29,6 +29,24 @@ function emptyAnswerError() {
   return err;
 }
 
+/** Modelin sınırına sığdırır: cevap uzunluğunu kısar, en eski mesajları çıkarır (son mesaj hep kalır). */
+function fitToLeg(params, leg) {
+  const out = { ...params, model: leg.model };
+  if (leg.maxTokens) out.max_tokens = Math.min(params.max_tokens || leg.maxTokens, leg.maxTokens);
+  if (leg.maxInputChars && Array.isArray(params.messages)) {
+    const size = (m) => String(m.content || "").length;
+    let total = String(params.system || "").length + params.messages.reduce((sum, m) => sum + size(m), 0);
+    let start = 0;
+    while (total > leg.maxInputChars && start < params.messages.length - 1) {
+      total -= size(params.messages[start]);
+      start += 1;
+    }
+    while (start < params.messages.length - 1 && start > 0 && params.messages[start].role !== "user") start += 1;
+    out.messages = params.messages.slice(start);
+  }
+  return out;
+}
+
 const isText = (ev) => ev?.type === "content_block_delta" && Boolean(ev.delta?.text);
 
 /**
@@ -36,11 +54,11 @@ const isText = (ev) => ev?.type === "content_block_delta" && Boolean(ev.delta?.t
  * başlamazsa sıradaki de aynı anda çalıştırılır; ilk yazan kullanılır, diğerleri kapatılır.
  * Akışta geçiş yalnızca ilk metin gelmeden yapılır; sonrasında cevap baştan başlamasın diye hata verilir.
  * @param {{ id: string, client: { createMessage: Function, createMessageStream: Function }, model: string }[]} legs
- * @param {{ primary: string, hedgeMs?: number, firstTextMs?: number, idleMs?: number, messageMs?: number }} opts
+ * @param {{ primary: string, hedgeMs?: number, firstTextMs?: number, idleMs?: number, messageMs?: number, slowMs?: number }} opts
  */
 function createFailoverAiProvider(legs, opts = {}) {
   const list = Array.isArray(legs) ? legs.filter((x) => x && x.client && x.model) : [];
-  const { primary, hedgeMs = 5_000, firstTextMs = 90_000, idleMs = 20_000, messageMs = 45_000 } = opts;
+  const { primary, hedgeMs = 5_000, firstTextMs = 90_000, idleMs = 20_000, messageMs = 45_000, slowMs = 30 * 60_000 } = opts;
   if (!list.length) {
     throw new Error("failoverAiProvider: en az bir sağlayıcı gerekli");
   }
@@ -55,9 +73,15 @@ function createFailoverAiProvider(legs, opts = {}) {
     return [...free, ...blocked];
   }
 
-  /** Limite takılan ya da yanıt vermeyen model bir süre sona atılır. */
+  /** Yavaş model `slowMs` boyunca sona atılır ki her istek onu yeniden beklemesin. */
+  function recordSlow(leg, waitedMs) {
+    metrics.deprioritize(leg.id, slowMs, `Model ${Math.round(waitedMs / 1000)} saniyede yazmaya başlamadı`);
+  }
+
+  /** Limite takılan model kısa, yanıt vermeyen model daha uzun süre sona atılır. */
   function recordFailure(leg, e) {
-    if (isRetryableRateLimit(e) || e?.code === "AI_TIMEOUT") metrics.recordRateLimit(leg.id, e);
+    if (e?.code === "AI_TIMEOUT") metrics.deprioritize(leg.id, slowMs, e.message);
+    else if (isRetryableRateLimit(e)) metrics.recordRateLimit(leg.id, e);
     else metrics.recordError(leg.id, e);
   }
 
@@ -79,7 +103,7 @@ function createFailoverAiProvider(legs, opts = {}) {
       const startedAt = Date.now();
       const ctrl = new AbortController();
       const resp = await withTimeout(
-        leg.client.createMessage({ ...params, model: leg.model, signal: ctrl.signal }),
+        leg.client.createMessage({ ...fitToLeg(params, leg), signal: ctrl.signal }),
         messageMs,
         (e) => ctrl.abort(e)
       );
@@ -95,7 +119,7 @@ function createFailoverAiProvider(legs, opts = {}) {
     const ctrl = new AbortController();
     const abort = (e) => ctrl.abort(e);
     const open = async () => {
-      const inner = await leg.client.createMessageStream({ ...params, model: leg.model, signal: ctrl.signal });
+      const inner = await leg.client.createMessageStream({ ...fitToLeg(params, leg), signal: ctrl.signal });
       const it = inner[Symbol.asyncIterator]();
       for (;;) {
         const { value, done } = await it.next();
@@ -128,11 +152,8 @@ function createFailoverAiProvider(legs, opts = {}) {
             clearTimeout(timer);
             running.delete(run);
             for (const slow of running) {
-              // Yavaş kalan model bir süre sona atılır ki sonraki istek onu beklemesin.
               const waited = Date.now() - slow.startedAt;
-              if (waited >= hedgeMs) {
-                metrics.recordRateLimit(slow.leg.id, new Error(`Model ${Math.round(waited / 1000)} saniyede yazmaya başlamadı`));
-              }
+              if (waited >= hedgeMs) recordSlow(slow.leg, waited);
               slow.abort();
             }
             resolve({ ...opened, leg, abort: run.abort });
@@ -167,6 +188,7 @@ function createFailoverAiProvider(legs, opts = {}) {
         }
         finished = true;
         metrics.recordSuccess(leg.id, null, firstMs);
+        if (firstMs >= hedgeMs) recordSlow(leg, firstMs);
       } catch (e) {
         recordFailure(leg, e);
         throw e;

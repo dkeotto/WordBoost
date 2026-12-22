@@ -4518,6 +4518,7 @@ button:disabled {
 }
 
 .ai-stream-dots {
+  margin-right: 28px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -5522,6 +5523,8 @@ button:disabled {
 }
 
 .ai-chat-thinking-dots {
+  flex: none;
+  margin-right: 20px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
