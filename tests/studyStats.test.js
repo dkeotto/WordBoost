@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeAnswer, nextStreak, istanbulClock, newlyEarnedBadges } = require('../src/lib/studyStats');
+const { normalizeAnswer, scoringKey, nextStreak, istanbulClock, newlyEarnedBadges } = require('../src/lib/studyStats');
 const { failedWordsPipeline } = require('../src/routes/classes');
 const { taskTypeForModule, recordAssignmentProgress } = require('../src/lib/assignmentProgress');
 
@@ -9,6 +9,14 @@ test('bir istek en fazla bir cevap sayılır', () => {
   assert.deepEqual(normalizeAnswer({ known: 1, unknown: 1 }), { known: 1, unknown: 0 });
   assert.deepEqual(normalizeAnswer({ unknown: 5 }), { known: 0, unknown: 1 });
   for (const bad of [undefined, {}, { known: -5 }, { known: 'x' }]) assert.equal(normalizeAnswer(bad), null);
+});
+
+test('soru kimliği: kelime ve modül ayrıdır, belirsiz istek puan yazmaz', () => {
+  assert.equal(scoringKey({ wordTerm: ' Infect ' }), 'words:infect');
+  assert.equal(scoringKey({ module: 'phrasal', item: 'B1__give__give up' }), 'phrasal:b1__give__give up');
+  for (const bad of [undefined, {}, { wordTerm: '' }, { wordTerm: { $ne: 1 } }, { wordTerm: 'x'.repeat(200) }, { module: 'uydurma', item: 'a' }, { module: 'draw' }]) {
+    assert.equal(scoringKey(bad), null);
+  }
 });
 
 test('gün Türkiye gece yarısında değişir, UTC gece yarısında değişmez', () => {

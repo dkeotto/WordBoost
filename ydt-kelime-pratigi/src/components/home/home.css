@@ -529,6 +529,37 @@
   filter: none;
 }
 
+.home-ans:disabled {
+  transform: none;
+}
+
+.home-ans.is-picked {
+  opacity: 0.85;
+  border-width: 2px;
+}
+
+.answer-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+  color: var(--wb-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.answer-lock-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.answer-lock svg {
+  flex: none;
+}
+
 .home-nav {
   display: flex;
   align-items: center;

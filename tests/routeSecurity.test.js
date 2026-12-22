@@ -23,6 +23,14 @@ m.User.findOne = () => chain(null);
 m.User.create = async (d) => { writes.push(d); return { _id: 'new', ...d }; };
 m.User.updateOne = async (q, u) => { writes.push(u); return {}; };
 m.User.findByIdAndUpdate = (id, u) => { writes.push(u); return chain({ stats: { known: 1 }, streak: 1, badges: [] }); };
+const scored = new Set();
+m.User.findOneAndUpdate = (q, u) => {
+  const key = q['scored.keys'].$ne;
+  if (scored.has(key)) return chain(null);
+  scored.add(key); writes.push(u);
+  return chain({ stats: { known: 1 }, streak: 1, badges: [] });
+};
+m.Word.exists = async ({ term }) => (term.$in.includes('infect') ? { _id: 1 } : null);
 m.Classroom.findById = (id) => chain(String(id) === classId ? { _id: classId, teacherId: ids.owner } : null);
 m.ClassMembership.findOne = ({ studentId }) => chain(studentId === ids.member ? {} : null);
 m.ClassMembership.find = () => chain([]);
@@ -97,10 +105,22 @@ test('puan ve rozet istemciden yazılamaz', async () => {
   await call('POST', '/profile/sync', ids.member, { stats: { known: 99999 }, wrongWords: [] });
   assert.deepEqual(writes, [{ $set: { wrongWords: [] } }]);
   writes.length = 0;
-  await call('POST', '/stats/update', ids.member, { studied: 5000, known: 5000 });
-  assert.deepEqual(writes[0].$inc, { 'stats.studied': 1, 'stats.known': 1, 'stats.unknown': 0 });
+  await call('POST', '/stats/update', ids.member, { studied: 5000, known: 5000, wordTerm: 'infect' });
+  assert.deepEqual(writes.find((w) => w.$inc).$inc, { 'stats.studied': 1, 'stats.known': 1, 'stats.unknown': 0 });
   assert.equal((await call('POST', '/stats/update', ids.member, {})).status, 400);
   assert.equal((await call('POST', '/profile/badge', ids.member, { badgeId: 'streak_30' })).status, 400);
+});
+
+test('aynı kelime ikinci kez, uydurma ya da adsız kelime hiç puan yazmaz', async () => {
+  scored.clear();
+  const answer = (body) => call('POST', '/stats/update', ids.member, { known: 1, ...body });
+  assert.equal((await answer({ wordTerm: 'infect' })).body.counted, true);
+  writes.length = 0;
+  for (const body of [{ wordTerm: 'infect' }, { wordTerm: 'infect', known: 0, unknown: 1 }, { wordTerm: 'uydurma' }, {}, { module: 'draw' }]) {
+    const r = await answer(body);
+    assert.deepEqual([r.status, r.body.counted], [200, false]);
+  }
+  assert.equal(writes.some((w) => w.$inc), false);
 });
 
 test('geçmiş uzayınca en yeni kayıtlar kalır', async () => {

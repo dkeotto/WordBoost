@@ -1,8 +1,8 @@
 const express = require('express');
 const models = require('../models');
-const { User, WordStat, ProgressEvent } = models;
+const { User, Word, WordStat, ProgressEvent } = models;
 const { requireAuth } = require('../middleware/auth');
-const { CLIENT_AWARDABLE_BADGES, normalizeAnswer, nextStreak, newlyEarnedBadges } = require('../lib/studyStats');
+const { CLIENT_AWARDABLE_BADGES, normalizeAnswer, scoringKey, scoreAnswerOnce, newlyEarnedBadges } = require('../lib/studyStats');
 const { recordAssignmentProgress, taskTypeForModule } = require('../lib/assignmentProgress');
 const { deleteUserData } = require('../lib/accountDeletion');
 const { isPremiumUser } = require('../lib/premium');
@@ -288,7 +288,10 @@ async function countWordAnswer(wordTerm, known) {
   }
 }
 
-/** Tek bir cevabı kaydeder: sayaç, seri, rozet, sınıf analizi ve ödev ilerlemesi. */
+/**
+ * Tek bir cevabı kaydeder: sayaç, seri, rozet, sınıf analizi ve ödev ilerlemesi.
+ * Aynı soru günde bir kez sayılır; tekrarında counted:false ve güncel sayaçlar döner.
+ */
 router.post('/stats/update', answerLimiter, async (req, res) => {
   const user = await requireAuth(req, res, "streak lastStudyDate");
   if (!user) return;
@@ -299,12 +302,18 @@ router.post('/stats/update', answerLimiter, async (req, res) => {
     const module = String(req.body.module || "").slice(0, 40);
     const now = new Date();
 
-    // $inc: aynı anda gelen cevaplar birbirinin sayısını ezmez.
-    let updated = await User.findByIdAndUpdate(user._id, {
-      $inc: { "stats.studied": 1, "stats.known": answer.known, "stats.unknown": answer.unknown },
-      $set: { streak: nextStreak(user, now), lastStudyDate: now },
-    }, { returnDocument: 'after' }).select("stats streak badges");
-    if (!updated) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const key = scoringKey(req.body);
+    // Uydurma kelimeyle puan alınamasın: kelime listede olmalı.
+    const valid = key && (!key.startsWith('words:') || await Word.exists({ term: { $in: [wordTerm, wordTerm.trim()] } }));
+    let updated = valid ? await scoreAnswerOnce(User, user, key, answer, now) : null;
+    if (!updated) {
+      const current = await User.findById(user._id).select("stats streak badges");
+      if (!current) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+      return res.json({
+        success: true, counted: false,
+        stats: current.stats, streak: current.streak, badges: current.badges, newBadges: []
+      });
+    }
 
     const newBadges = newlyEarnedBadges(updated, now);
     if (newBadges.length > 0) {
@@ -335,6 +344,7 @@ router.post('/stats/update', answerLimiter, async (req, res) => {
 
     res.json({
       success: true,
+      counted: true,
       stats: updated.stats,
       streak: updated.streak,
       badges: updated.badges,
