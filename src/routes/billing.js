@@ -1,13 +1,10 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const { User, Subscription } = require('../models');
 const { requireAuth } = require('../middleware/auth');
 const { verifyPaddleWebhookSignature } = require('../lib/paddleSignature');
 const { parseBillingPlansFromEnv, findPlan } = require('../lib/billingPlans');
 const { paddleRequest } = require('../lib/paddleApi');
 const { isPremiumUser } = require('../lib/premium');
-const { getAuthTokenFromHeader } = require('../lib/authToken');
-const { JWT_SECRET } = require('../config');
 const { pushAdminError } = require('../state');
 const { parsePaddleEvent } = require('../lib/paddleEvents');
 
@@ -137,11 +134,8 @@ router.post('/paddle/webhook', express.raw({ type: '*/*', limit: '2mb' }), async
 
 router.get('/status', async (req, res) => {
   try {
-    const token = req.headers.authorization;
-    if (!token) return res.status(401).json({ error: "Token gerekli" });
-    const decoded = jwt.verify(getAuthTokenFromHeader(req), JWT_SECRET);
-    const user = await User.findById(decoded.id).select("premiumUntil entitlements");
-    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    const user = await requireAuth(req, res, "premiumUntil entitlements");
+    if (!user) return;
     res.json({
       ok: true,
       premiumUntil: user.premiumUntil || null,

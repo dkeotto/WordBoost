@@ -51,6 +51,7 @@ import { speak } from "./utils/speech";
 import { feedbackFor, countToday } from "./utils/answerFeedback";
 import { readDailyGoal } from "./components/home/homeData";
 import { toggleFavoriteIn } from "./utils/favorites";
+import { buildRoomDeck, filterByLevel, roomCardIndex } from "./utils/practiceDeck";
 import { RoomMenuView, RoomView } from "./components/sections/RoomViews";
 import WordsStatusPanel from "./components/sections/WordsStatusPanel";
 import { WORDS_CACHE_KEY, isUsableWordList, readWordsCache, retryDelayMs } from "./utils/wordsLoading";
@@ -201,7 +202,7 @@ const PracticeView = ({
       )}
       <h2>{isInRoom ? '👥 Yarış Modu' : 'Tek Kişilik Kelime Çalışması'}</h2>
       
-      <StatsPanel stats={stats} resetStats={resetStats} isInRoom={isInRoom} practiceLevel={practiceLevel} setPracticeLevel={setPracticeLevel} />
+      <StatsPanel stats={stats} resetStats={resetStats} canChangeLevel={!isInRoom || isHost} practiceLevel={practiceLevel} setPracticeLevel={setPracticeLevel} />
       
       {isInRoom && (
         <div className="room-stats">
@@ -366,6 +367,8 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [isInRoom, setIsInRoom] = useState(false);
+  const [roomLevel, setRoomLevel] = useState("ALL");
+  const [roomCard, setRoomCard] = useState(null); // yöneticinin bulunduğu kart
   const [isHost, setIsHost] = useState(false);
   const [synListLevel, setSynListLevel] = useState("ALL");
   const [phrasalListLevel, setPhrasalListLevel] = useState("ALL");
@@ -377,7 +380,10 @@ function App() {
   const [newBadgeNotification, setNewBadgeNotification] = useState(null);
 
   const splashStartRef = useRef(Date.now());
-  const syncTimeoutRef = useRef(null);
+  // Sunucudaki ilerleme yüklenmeden eşitleme yapılmaz; yoksa boş veri hesabın üstüne yazılır.
+  const syncReadyRef = useRef(false);
+  const syncPendingRef = useRef(false);
+  const syncPendingSinceRef = useRef(0);
 
   // 2. STORAGE HELPER - Must be defined BEFORE useState calls that use it
   const loadFromStorage = (key, defaultValue) => {
@@ -428,18 +434,11 @@ function App() {
   };
 
   const practiceWords = useMemo(() => {
+    // Odada herkes aynı sırayı görür; kişisel seviye ve özel deste odada geçerli değildir.
+    if (isInRoom) return buildRoomDeck(words, roomCode, roomLevel);
     if (customDeckWords && customDeckWords.length > 0) return [...customDeckWords].sort(() => Math.random() - 0.5);
-    let filtered = words;
-    if (practiceLevel === "YDT") {
-      filtered = words.filter(w => w.ydt === true);
-    } else if (practiceLevel !== "ALL" && practiceLevel !== "CUSTOM") {
-      if (practiceLevel.includes("-")) {
-        const lvls = practiceLevel === "A1-A2" ? ["A1","A2"] : practiceLevel === "B1-B2" ? ["B1","B2"] : practiceLevel === "B1-C2" ? ["B1","B2","C1","C2"] : ["C1","C2"];
-        filtered = words.filter(w => lvls.includes(w.level));
-      } else filtered = words.filter(w => w.level === practiceLevel);
-    }
-    return [...filtered].sort(() => Math.random() - 0.5);
-  }, [words, practiceLevel, customDeckWords]);
+    return [...filterByLevel(words, practiceLevel)].sort(() => Math.random() - 0.5);
+  }, [words, practiceLevel, customDeckWords, isInRoom, roomCode, roomLevel]);
 
   const currentWord = practiceWords[currentWordIndex];
   // Kelime listesine dayanan ekranlar, liste gelene kadar 0 yerine durum paneli gösterir.
@@ -474,7 +473,7 @@ function App() {
       const ni = currentWordIndex + 1;
       setCurrentWordIndex(ni);
       setIsFlipped(false); setShowHint(false); setShowExample(false);
-      if (isInRoom) socket.emit('change-word', { roomCode, wordIndex: ni });
+      if (isInRoom) socket.emit('change-word', { roomCode, wordIndex: ni, term: practiceWords[ni].term });
     }
   };
 
@@ -483,19 +482,12 @@ function App() {
     if (wordObj?.term) speak(wordObj.term);
   };
 
-  const triggerAssignmentProgress = (taskType, amount = 1) => {
-    if (!user?.token) return;
-    fetch(apiUrl('/api/assignments/progress/increment'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
-      body: JSON.stringify({ taskType, amount })
-    }).catch(() => {});
-  };
-
   const handleAnswer = (isKnown) => {
     if (buttonCooldown || !currentWord) return;
-    triggerAssignmentProgress("general_practice", 1);
-    
+    if (isInRoom) {
+      socket.emit('update-stats', { roomCode, username, studied: 1, known: isKnown ? 1 : 0, unknown: isKnown ? 0 : 1 });
+    }
+
     // Update React local state
     setStats(prev => ({ ...prev, studied: prev.studied + 1, known: isKnown ? prev.known + 1 : prev.known, unknown: isKnown ? prev.unknown : prev.unknown + 1 }));
     let newWrong = [...wrongWords];
@@ -509,14 +501,8 @@ function App() {
     const newHistory = [{ term: currentWord.term, known: isKnown, date: new Date().toISOString() }, ...practiceHistory].slice(0, 1500);
     setPracticeHistory(newHistory);
     
-    // Explicit Database Synchronization
+    // Cevabı say. Geçmiş ve yanlış listesi aşağıdaki toplu eşitlemeyle gider.
     if (user && user.token) {
-       fetch(apiUrl('/api/profile/sync'), {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
-         body: JSON.stringify({ practiceHistory: newHistory, wrongWords: newWrong })
-       }).catch(() => {});
-       
        fetch(apiUrl('/api/stats/update'), {
          method: 'POST',
          headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
@@ -542,14 +528,39 @@ function App() {
     }, hold);
   };
 
+  const enterRoom = (data) => {
+    setRoomCode(data.roomCode);
+    setUsers(data.users || []);
+    setRoomStats(data.stats || {});
+    setRoomLevel(data.deck?.level || "ALL");
+    setRoomCard(data.deck || null);
+    setIsHost(Boolean(data.isHost));
+    setIsInRoom(true);
+    setError('');
+    setCurrentView("room");
+  };
+
+  const leaveRoom = () => {
+    socket.emit('leave-room', { roomCode, username });
+    setIsInRoom(false);
+    setIsHost(false);
+    setIsAutoAdvance(false);
+    setRoomCode('');
+    setRoomCard(null);
+    setUsers([]);
+    setRoomStats({});
+    setCurrentView('room-menu');
+  };
+
   const createRoom = () => {
     const usernameInput = document.getElementById("username-input");
     const usernameValue = usernameInput ? usernameInput.value.trim() : "";
     if (!usernameValue || !socket.connected) { setError("Ad gerekli veya bağlantı yok"); return; }
     setLoading(true); setUsername(usernameValue);
-    socket.emit("create-room", { username: usernameValue }, (data) => {
+    socket.emit("create-room", { username: usernameValue, level: practiceLevel }, (data) => {
       setLoading(false);
-      if (data?.success) { setRoomCode(data.roomCode); setUsers(data.users || []); setRoomStats(data.stats || {}); setIsHost(true); setIsInRoom(true); setCurrentView("room"); }
+      if (data?.success) enterRoom(data);
+      else setError(data?.error || "Oda oluşturulamadı");
     });
   };
 
@@ -567,12 +578,8 @@ function App() {
         return;
       }
 
-      setRoomCode(response.roomCode);
-      setUsers(response.users || []);
-      setRoomStats(response.stats || {});
-      setIsHost(response.isHost || false);
-      setIsInRoom(true);
-      setCurrentView("room");
+      setUsername(usernameValue);
+      enterRoom(response);
     });
   };
 
@@ -580,6 +587,7 @@ function App() {
 
   const startCustomPractice = (terms = []) => {
     if (!terms?.length) return;
+    if (isInRoom) return alert("Bu desteyi çalışmak için önce odadan çık.");
     const norm = terms.map(t => t.toLowerCase());
     const deck = words.filter(w => norm.includes(w.term.toLowerCase()));
     if (!deck.length) return alert("Kelimeler bulunamadı.");
@@ -601,6 +609,7 @@ function App() {
     localStorage.removeItem('ydt_moduleStats');
     localStorage.removeItem('ydt_favorites_bundle');
     
+    syncReadyRef.current = false;
     setUser(null);
     setStats({ studied: 0, known: 0, unknown: 0 });
     setWrongWords([]);
@@ -614,6 +623,13 @@ function App() {
     
     setCurrentView('practice');
     setShowLogoutConfirm(false);
+  };
+
+  const resetMyStats = () => {
+    setStats({ studied: 0, known: 0, unknown: 0 });
+    setCombo(0);
+    if (!user?.token) return;
+    fetch(apiUrl('/api/stats/reset'), { method: 'POST', headers: { 'Authorization': user.token } }).catch(() => {});
   };
 
   const trackModuleAnswer = (type, isCorrect, level) => {
@@ -690,6 +706,7 @@ function App() {
           return fetch(apiUrl("/api/profile"), { headers: { Authorization: token } })
             .then(async (res) => { const data = await readResponseJson(res); if (!res.ok) throw new Error(data?.error); return data; })
             .then((data) => {
+              syncReadyRef.current = true;
               const fullUser = { ...data, token };
               setUser(fullUser);
               localStorage.setItem("wb_user", JSON.stringify(fullUser));
@@ -710,9 +727,13 @@ function App() {
           if (parsedUser && parsedUser.token) {
             setUser(parsedUser);
             fetch(apiUrl("/api/me"), { headers: { Authorization: parsedUser.token } })
-              .then(async (r) => readResponseJson(r))
+              .then(async (r) => {
+                if (r.status === 401) { onLogout(); return null; } // oturum süresi dolmuş ya da şifre değişmiş
+                return readResponseJson(r);
+              })
               .then((me) => {
                 if (me && me.user) {
+                  syncReadyRef.current = true;
                   const merged = { ...parsedUser, ...me.user, token: parsedUser.token };
                   setUser(merged);
                   localStorage.setItem("wb_user", JSON.stringify(merged));
@@ -722,7 +743,7 @@ function App() {
                   if (me.user.practiceHistory) setPracticeHistory(me.user.practiceHistory);
                   if (me.user.stats) setStats(me.user.stats);
                 }
-              }).catch(() => {});
+              }).catch(() => { syncReadyRef.current = true; /* çevrimdışı: cihazdaki kayıt bu hesabındır */ });
           }
         } catch { localStorage.removeItem("wb_user"); }
       }
@@ -844,6 +865,23 @@ function App() {
     return () => clearTimeout(t);
   }, [isInRoom, isHost, isAutoAdvance, currentWordIndex, practiceWords.length]);
 
+  // Odaya girip çıkınca ya da odanın seviyesi değişince deste baştan başlar
+  useEffect(() => {
+    setCurrentWordIndex(0);
+  }, [isInRoom, roomCode, roomLevel]);
+
+  // Yöneticinin kartını yakala; ileride olan geri çekilmez
+  useEffect(() => {
+    if (!isInRoom || !roomCard) return;
+    const target = roomCardIndex(practiceWords, roomCard);
+    setCurrentWordIndex((prev) => Math.max(prev, target));
+  }, [isInRoom, roomCard, practiceWords]);
+
+  // Yeni kart her zaman ön yüzünden açılır
+  useEffect(() => {
+    setIsFlipped(false); setShowHint(false); setShowExample(false);
+  }, [currentWordIndex]);
+
   // Reset on level change
   useEffect(() => {
     setCurrentWordIndex(0); setIsFlipped(false);
@@ -859,36 +897,52 @@ function App() {
     localStorage.setItem("ydt_favorites_bundle", JSON.stringify(favorites));
   }, [stats, wrongWords, practiceHistory, moduleStats, favorites]);
 
-  // Cloud sync debounce
+  // Toplu eşitleme: her cevapta değil, kısa bir duraklamada tek istek. Sayfa
+  // gizlenince ya da kapanınca bekleyen değişiklik hemen gönderilir.
   useEffect(() => {
-    if (!user?.token) return;
-    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-    syncTimeoutRef.current = setTimeout(() => {
+    if (!user?.token || !syncReadyRef.current) return;
+    const token = user.token;
+    const flush = () => {
+      if (!syncPendingRef.current) return;
+      syncPendingRef.current = false;
+      const body = JSON.stringify({ wrongWords, favorites, moduleStats, practiceHistory: practiceHistory.slice(0, 1000) });
       fetch(apiUrl('/api/profile/sync'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
-        body: JSON.stringify({ wrongWords, favorites, moduleStats, practiceHistory, stats })
-      }).catch(() => {});
-    }, 2500);
-    return () => { if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current); };
-  }, [wrongWords, favorites, moduleStats, practiceHistory, stats, user]);
+        headers: { 'Content-Type': 'application/json', 'Authorization': token },
+        body,
+        keepalive: body.length < 30000, // tarayıcı sınırı 64 KB (UTF-8)
+      }).catch(() => { syncPendingRef.current = true; });
+    };
+    if (!syncPendingRef.current) syncPendingSinceRef.current = Date.now();
+    syncPendingRef.current = true;
+    // Ara vermeden çalışılsa bile en geç 10 saniyede bir gönder
+    const maxWait = 10000 - (Date.now() - syncPendingSinceRef.current);
+    const timer = setTimeout(flush, Math.max(0, Math.min(2500, maxWait)));
+    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [wrongWords, favorites, moduleStats, practiceHistory, user?.token]);
 
   // Socket events
   useEffect(() => {
     socket.on('connect', () => console.log('Socket connected'));
     socket.on('connect_error', () => { setError('Sunucuya bağlanılamıyor'); setLoading(false); });
-    socket.on('room-joined', ({ roomCode: rc, users: us, isHost: ih }) => {
-      setRoomCode(rc); setUsers(us || []); setIsHost(ih || false); setIsInRoom(true); setError(''); setLoading(false); setCurrentView('room');
-    });
     socket.on('user-joined', ({ username: un, socketId }) => {
       setUsers(prev => (prev || []).find(u => u.username === un) ? prev : [...(prev || []), { username: un, socketId }]);
     });
     socket.on('user-left', ({ username: un }) => setUsers(prev => prev.filter(u => u.username !== un)));
     socket.on('sync-stats', ({ stats: ns, users: us }) => { setRoomStats({ ...ns }); if (us) setUsers([...us]); });
-    socket.on('sync-word', ({ wordIndex }) => { setCurrentWordIndex(wordIndex); setIsFlipped(false); setShowHint(false); setShowExample(false); });
+    socket.on('sync-word', (card) => setRoomCard(card));
+    socket.on('sync-deck', (deck) => { setRoomLevel(deck.level); setRoomCard(deck); });
+    socket.on('host-assigned', () => setIsHost(true));
     socket.on('error', ({ message }) => { setError(message); setLoading(false); });
     return () => {
-      socket.off('connect'); socket.off('connect_error'); socket.off('room-joined');
+      socket.off('connect'); socket.off('connect_error'); socket.off('sync-deck'); socket.off('host-assigned');
       socket.off('user-joined'); socket.off('user-left'); socket.off('sync-stats'); socket.off('sync-word'); socket.off('error');
     };
   }, []);
@@ -973,7 +1027,7 @@ function App() {
               buttonCooldown={buttonCooldown}
               prevWord={() => { setCurrentWordIndex(prev => Math.max(0, prev - 1)); setIsFlipped(false); setShowHint(false); setShowExample(false); }}
               nextWord={nextWord}
-              resetStats={() => { setStats({ studied: 0, known: 0, unknown: 0 }); setCombo(0); }}
+              resetStats={resetMyStats}
               combo={combo}
               setPracticeLevel={setPracticeLevel}
               practiceLevel={practiceLevel}
@@ -1008,9 +1062,9 @@ function App() {
             buttonCooldown={buttonCooldown}
             prevWord={() => setCurrentWordIndex(prev => Math.max(0, prev - 1))}
             nextWord={nextWord}
-            resetStats={() => setStats({ studied: 0, known: 0, unknown: 0 })}
-            setPracticeLevel={setPracticeLevel}
-            practiceLevel={practiceLevel}
+            resetStats={resetMyStats}
+            setPracticeLevel={(level) => socket.emit('change-level', { level })}
+            practiceLevel={roomLevel}
             isFlipped={isFlipped}
             flipCard={() => setIsFlipped(!isFlipped)}
             showHint={showHint}
@@ -1187,7 +1241,7 @@ function App() {
         <DrawRevealGame 
           words={words} 
           user={user} 
-          onUpdateStats={trackModuleAnswer} 
+          onUpdateStats={(isCorrect) => trackModuleAnswer("draw", isCorrect)} 
           speakWord={speakWord} 
           favorites={favorites?.words || []} 
           toggleFavorite={toggleFavorite} 
@@ -1195,7 +1249,7 @@ function App() {
         />
       )}
       {currentView === 'room-menu' && <RoomMenuView username={username} createRoom={createRoom} joinRoom={joinRoom} loading={loading} error={error} />}
-      {currentView === 'room' && <RoomView roomCode={roomCode} users={users} username={username} isHost={isHost} setCurrentView={setCurrentView} leaveRoom={() => setIsInRoom(false)} />}
+      {currentView === 'room' && <RoomView roomCode={roomCode} users={users} username={username} isHost={isHost} setCurrentView={setCurrentView} leaveRoom={leaveRoom} />}
       {currentView === 'admin' && <AdminPanel setCurrentView={setCurrentView} onLogout={onLogout} />}
       {currentView === "site-info" && (
         <SiteInfoPage
@@ -1221,6 +1275,7 @@ function App() {
               .then(async (r) => readResponseJson(r))
               .then((me) => {
                 if (me && me.ok && me.user) {
+                  syncReadyRef.current = true;
                   const merged = { ...u, ...me.user, token: u.token };
                   setUser(merged);
                   localStorage.setItem("wb_user", JSON.stringify(merged));

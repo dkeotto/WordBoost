@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { readResponseJson } from "../utils/httpJson";
+import { apiUrl } from "../utils/apiUrl";
 import Icon from "./Icon";
 import { SecHeader } from "./sections/SecParts";
 import "./sections/sections.css";
@@ -21,6 +22,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
   const [selectedClassId, setSelectedClassId] = useState("");
   const [, setClassStudents] = useState([]);
   const [csvText, setCsvText] = useState("");
+  const [newAccounts, setNewAccounts] = useState([]); // geçici şifreler yalnızca bir kez gösterilir
   const [analytics, setAnalytics] = useState(null);
 
   // Student state
@@ -54,7 +56,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadTeacherClasses = async () => {
     if (!isTeacher || !token) return;
-    const res = await fetch("/api/classes", { headers });
+    const res = await fetch(apiUrl("/api/classes"), { headers });
     const data = await readResponseJson(res);
     if (!res.ok) throw new Error(data.error || "Sınıflar yüklenemedi");
     setTeacherClasses(data.items || []);
@@ -63,7 +65,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadStudents = async (classId) => {
     if (!isTeacher || !token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/students`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/students`), { headers });
     const data = await readResponseJson(res);
     if (!res.ok) throw new Error(data.error || "Öğrenciler yüklenemedi");
     setClassStudents(data.items || []);
@@ -71,7 +73,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadAnalytics = async (classId) => {
     if (!isTeacher || !token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/analytics?days=14`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/analytics?days=14`), { headers });
     const data = await readResponseJson(res);
     if (!res.ok) throw new Error(data.error || "Analiz yüklenemedi");
     setAnalytics(data);
@@ -79,7 +81,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadMyClasses = async () => {
     if (!isStudent || !token) return;
-    const res = await fetch("/api/classes/me", { headers });
+    const res = await fetch(apiUrl("/api/classes/me"), { headers });
     const data = await readResponseJson(res);
     if (!res.ok) throw new Error(data.error || "Sınıflarım yüklenemedi");
     setMyClasses(data.items || []);
@@ -88,13 +90,13 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     let allAnn = [];
     for (const cls of (data.items || [])) {
        try {
-         const aRes = await fetch(`/api/classes/${cls.id}/assignments`, { headers });
+         const aRes = await fetch(apiUrl(`/api/classes/${cls.id}/assignments`), { headers });
          const aData = await readResponseJson(aRes);
          if (aRes.ok && aData.items) {
             allAssig = [...allAssig, ...aData.items.map(x => ({ ...x, className: cls.name }))];
          }
          
-         const annRes = await fetch(`/api/classes/${cls.id}/announcements`, { headers });
+         const annRes = await fetch(apiUrl(`/api/classes/${cls.id}/announcements`), { headers });
          const annData = await readResponseJson(annRes);
          if (annRes.ok && annData.items) {
             allAnn = [...allAnn, ...annData.items.map(x => ({ ...x, className: cls.name }))];
@@ -129,7 +131,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadAssignments = async (classId) => {
     if (!token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/assignments`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/assignments`), { headers });
     const data = await readResponseJson(res);
     if (!res.ok) throw new Error(data.error || "Ödevler yüklenemedi");
     setAssignments(data.items || []);
@@ -137,35 +139,35 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
 
   const loadLeaderboard = async (classId) => {
     if (!token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/leaderboard`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/leaderboard`), { headers });
     const data = await readResponseJson(res);
     setLeaderboard(data.items || []);
   };
 
   const loadAnnouncements = async (classId) => {
     if (!token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/announcements`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/announcements`), { headers });
     const data = await readResponseJson(res);
     setAnnouncements(data.items || []);
   };
 
   const loadFailedWords = async (classId) => {
     if (!token || !classId || !isTeacher) return;
-    const res = await fetch(`/api/classes/${classId}/analytics/failed-words`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/analytics/failed-words`), { headers });
     const data = await readResponseJson(res);
     if (res.ok) setFailedWords(data.items || []);
   };
 
   const loadActivityFeed = async (classId) => {
     if (!token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/activity-feed`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/activity-feed`), { headers });
     const data = await readResponseJson(res);
     if (res.ok) setActivityFeed(data.items || []);
   };
 
   const loadCustomDecks = async (classId) => {
     if (!token || !classId) return;
-    const res = await fetch(`/api/classes/${classId}/custom-decks`, { headers });
+    const res = await fetch(apiUrl(`/api/classes/${classId}/custom-decks`), { headers });
     const data = await readResponseJson(res);
     if (res.ok) setCustomDecks(data.items || []);
   };
@@ -195,7 +197,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     }
     setLoading(true); setErr(""); setMsg("");
     try {
-      const res = await fetch(`/api/classes/${selectedClassId}/assignments`, {
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/assignments`), {
         method: "POST", headers, body: JSON.stringify(assignmentForm),
       });
       const data = await readResponseJson(res);
@@ -211,7 +213,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     if (!window.confirm("Görevi silmek istediğine emin misin?")) return;
     setLoading(true); setErr(""); setMsg("");
     try {
-      const res = await fetch(`/api/classes/${selectedClassId}/assignments/${id}`, { method: "DELETE", headers });
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/assignments/${id}`), { method: "DELETE", headers });
       if (!res.ok) throw new Error("Silinemedi");
       setMsg("Görev silindi.");
       await loadAssignments(selectedClassId);
@@ -223,7 +225,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     if (!selectedClassId || !newAnnouncement.trim()) return;
     setLoading(true); setErr(""); setMsg("");
     try {
-      const res = await fetch(`/api/classes/${selectedClassId}/announcements`, {
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/announcements`), {
         method: "POST", headers, body: JSON.stringify({ content: newAnnouncement })
       });
       const data = await readResponseJson(res);
@@ -238,7 +240,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     if (!window.confirm("Duyuruyu silmek istediğine emin misin?")) return;
     setLoading(true); setErr(""); setMsg("");
     try {
-       const res = await fetch(`/api/classes/${selectedClassId}/announcements/${id}`, { method: "DELETE", headers });
+       const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/announcements/${id}`), { method: "DELETE", headers });
        if (!res.ok) throw new Error("Silinemedi");
        setMsg("Duyuru silindi.");
        await loadAnnouncements(selectedClassId);
@@ -250,7 +252,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     setLoading(true); setErr(""); setMsg("");
     try {
       const termsArray = deckForm.terms.split(',').map(t => t.trim()).filter(Boolean);
-      const res = await fetch(`/api/classes/${selectedClassId}/custom-decks`, {
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/custom-decks`), {
         method: "POST", headers, body: JSON.stringify({ name: deckForm.name, terms: termsArray })
       });
       const data = await readResponseJson(res);
@@ -265,7 +267,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     if (!window.confirm("Bu desteyi silmek istediğinize emin misiniz?")) return;
     setLoading(true); setErr(""); setMsg("");
     try {
-       const res = await fetch(`/api/classes/${selectedClassId}/custom-decks/${id}`, { method: "DELETE", headers });
+       const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/custom-decks/${id}`), { method: "DELETE", headers });
        if (!res.ok) throw new Error("Silinemedi");
        setMsg("Deste silindi.");
        await loadCustomDecks(selectedClassId);
@@ -279,7 +281,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     
     setLoading(true); setErr(""); setMsg("");
     try {
-      const res = await fetch(`/api/classes/${selectedClassId}`, { method: "DELETE", headers });
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}`), { method: "DELETE", headers });
       const data = await readResponseJson(res);
       if (!res.ok) throw new Error(data.error || "Sınıf silinemedi");
       setMsg("Sınıf başarıyla silindi.");
@@ -295,7 +297,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     setErr("");
     setMsg("");
     try {
-      const res = await fetch("/api/classes", {
+      const res = await fetch(apiUrl("/api/classes"), {
         method: "POST",
         headers,
         body: JSON.stringify({ name: className.trim() }),
@@ -319,7 +321,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     setErr("");
     setMsg("");
     try {
-      const res = await fetch(`/api/classes/${selectedClassId}/import-csv`, {
+      const res = await fetch(apiUrl(`/api/classes/${selectedClassId}/import-csv`), {
         method: "POST",
         headers,
         body: JSON.stringify({ csv: csvText }),
@@ -330,6 +332,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
       const existedN = data.existed?.length || 0;
       const failN = data.failures?.length || 0;
       setMsg(`CSV işlendi. Yeni: ${createdN}, Var olan: ${existedN}, Hata: ${failN}`);
+      setNewAccounts(data.created || []);
       setCsvText("");
       await loadStudents(selectedClassId);
       await loadAnalytics(selectedClassId);
@@ -347,7 +350,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
     setErr("");
     setMsg("");
     try {
-      const res = await fetch("/api/classes/join", {
+      const res = await fetch(apiUrl("/api/classes/join"), {
         method: "POST",
         headers,
         body: JSON.stringify({ code }),
@@ -639,6 +642,20 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
                   <div className="cls-compose">
                     <textarea value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder={"ali@example.com,ali11\nayse@example.com"} rows={5} />
                     <button type="button" className="sec-btn sec-btn--primary sec-btn--small" onClick={importCsv} disabled={loading || !csvText.trim()}>Öğrencileri ekle</button>
+                    {newAccounts.length > 0 && (
+                      <div className="cls-accounts" role="status">
+                        <strong>Yeni hesapların geçici şifreleri</strong>
+                        <p>Bu liste yalnızca şimdi görünür. Kopyalayıp öğrencilerine ilet.</p>
+                        <textarea
+                          readOnly
+                          aria-label="Yeni hesapların kullanıcı adı ve geçici şifreleri"
+                          rows={Math.min(10, newAccounts.length + 1)}
+                          value={newAccounts.map((a) => `${a.username}  ${a.tempPassword}`).join("\n")}
+                          onFocus={(e) => e.target.select()}
+                        />
+                        <button type="button" className="sec-btn sec-btn--small" onClick={() => setNewAccounts([])}>Listeyi kapat</button>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -735,7 +752,7 @@ export default function ClassroomView({ user, setCurrentView, startCustomPractic
                           <strong>{a.title}</strong>
                           <span className="sec-muted">{a.className} · {taskLabel(a.taskType)} · teslim {fmtDate(a.dueDate)}</span>
                         </div>
-                        <span className="sec-tag">{a.rewardXp || 50} XP</span>
+                        <span className="sec-tag">{a.rewardXp ?? 50} XP</span>
                       </div>
                       <div className="cls-task-progress">
                         <span className={`cls-bar${done ? " is-done" : ""}`}><span style={{ width: `${pct}%` }} /></span>

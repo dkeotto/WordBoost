@@ -4,7 +4,8 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const { User, Word, WordStat, Classroom, ClassMembership, BADGES, ProgressEvent, AiLog } = require('../models');
 const { TZ, lastDayKeys, fillDays, clampDays } = require('../lib/adminInsights');
-const { requireAdmin } = require('../middleware/auth');
+const { requireAdmin, timingSafeEqualStrings } = require('../middleware/auth');
+const { adminLoginLimiter } = require('../middleware/rateLimiters');
 const { isPremiumUser, hasUnlimitedAiMode } = require('../lib/premium');
 const { pushAdminError, adminErrorLog } = require('../state');
 const { getAiAdminSnapshot } = require('../modules/ai/createAiProvider');
@@ -82,15 +83,19 @@ function parseCSVLine(line) {
   return result;
 }
 
-router.post('/admin/login', (req, res) => {
+router.post('/admin/login', adminLoginLimiter, (req, res) => {
   try {
-    const username = String(req.body?.username || '').trim();
-    const password = String(req.body?.password || '').trim();
-    const expectedUser = String(process.env.ADMIN_USERNAME || 'dkeotto');
-    const expectedPass = String(process.env.ADMIN_PASSWORD || 'doruk1907');
+    const expectedUser = String(process.env.ADMIN_USERNAME || '').trim();
+    const expectedPass = String(process.env.ADMIN_PASSWORD || '').trim();
+    // Yedek şifre yoktur: tanımlı değilse panel girişi kapalıdır.
+    if (!expectedUser || !expectedPass) {
+      return res.status(503).json({ error: 'Yönetim girişi kapalı: sunucuda ADMIN_USERNAME ve ADMIN_PASSWORD tanımlı değil.' });
+    }
 
-    if (username !== expectedUser || password !== expectedPass) {
-      return res.status(401).json({ error: 'Kullanici adi veya sifre hatali' });
+    const userOk = timingSafeEqualStrings(String(req.body?.username || '').trim(), expectedUser);
+    const passOk = timingSafeEqualStrings(String(req.body?.password || '').trim(), expectedPass);
+    if (!userOk || !passOk) {
+      return res.status(401).json({ error: 'Kullanıcı adı veya şifre hatalı' });
     }
 
     const ttlMs = 1000 * 60 * 60 * 8; // 8 saat

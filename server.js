@@ -57,7 +57,7 @@ async function startServer() {
           { username: null },
           { username: "" },
           { "username": { $type: "string", $regex: /^\s*$/ } }, // sadece bo?luk i?erenler
-          { isVerified: false } // Do?rulanmam?? hesaplar? sil
+          { isVerified: false } // Doğrulanmamış hesapları sil
         ]
       });
       if (deleted.deletedCount > 0) {

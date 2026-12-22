@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Icon from "./Icon";
+import { apiUrl } from "../utils/apiUrl";
 import AdminOverview from "./admin/AdminOverview";
 import { aiLegLabel, aiRuntimeLabel } from "./admin/aiLabels";
 import "./AdminPanel.css";
@@ -143,8 +144,8 @@ export default function AdminPanel({ setCurrentView }) {
     setUsersLoading(true);
     try {
       const [meta, list] = await Promise.all([
-        fetch("/api/admin/users/meta", { headers: h }).then((r) => r.json()),
-        fetch(`/api/admin/users?${buildUsersQuery()}`, { headers: h }).then((r) => r.json())
+        fetch(apiUrl("/api/admin/users/meta"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl(`/api/admin/users?${buildUsersQuery()}`), { headers: h }).then((r) => r.json())
       ]);
       if (!meta.error) setUsersMeta(meta);
       if (list.error) {
@@ -172,12 +173,12 @@ export default function AdminPanel({ setCurrentView }) {
     try {
       sessionStorage.setItem(STORAGE_TOKEN_KEY, token);
       const [s, d, lv, act, wq, aiP] = await Promise.all([
-        fetch("/api/admin/summary", { headers: h }).then((r) => r.json()),
-        fetch("/api/admin/word-difficulty?limit=50&sort=unknown", { headers: h }).then((r) => r.json()),
-        fetch("/api/admin/levels", { headers: h }).then((r) => r.json()),
-        fetch("/api/admin/activity?days=7&limit=50", { headers: h }).then((r) => r.json()),
-        fetch("/api/admin/word-quality?limit=20", { headers: h }).then((r) => r.json()),
-        fetch("/api/admin/ai-providers", { headers: h }).then((r) => r.json())
+        fetch(apiUrl("/api/admin/summary"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl("/api/admin/word-difficulty?limit=50&sort=unknown"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl("/api/admin/levels"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl("/api/admin/activity?days=7&limit=50"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl("/api/admin/word-quality?limit=20"), { headers: h }).then((r) => r.json()),
+        fetch(apiUrl("/api/admin/ai-providers"), { headers: h }).then((r) => r.json())
       ]);
       if (s.error) {
         setErr(s.error);
@@ -223,7 +224,7 @@ export default function AdminPanel({ setCurrentView }) {
   const loadInsights = useCallback(async () => {
     if (!token) return;
     try {
-      const r = await fetch(`/api/admin/insights?days=${insightsDays}`, { headers: h });
+      const r = await fetch(apiUrl(`/api/admin/insights?days=${insightsDays}`), { headers: h });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || data.error) {
         setInsightsErr(data.error || `HTTP ${r.status}`);
@@ -249,12 +250,12 @@ export default function AdminPanel({ setCurrentView }) {
     setLoading(true);
     const h = { "Content-Type": "application/json", "X-Admin-Token": t };
     Promise.all([
-      fetch("/api/admin/summary", { headers: h }).then((r) => r.json()),
-      fetch("/api/admin/word-difficulty?limit=50&sort=unknown", { headers: h }).then((r) => r.json()),
-      fetch("/api/admin/levels", { headers: h }).then((r) => r.json()),
-      fetch("/api/admin/activity?days=7&limit=50", { headers: h }).then((r) => r.json()),
-      fetch("/api/admin/word-quality?limit=20", { headers: h }).then((r) => r.json()),
-      fetch("/api/admin/ai-providers", { headers: h }).then((r) => r.json())
+      fetch(apiUrl("/api/admin/summary"), { headers: h }).then((r) => r.json()),
+      fetch(apiUrl("/api/admin/word-difficulty?limit=50&sort=unknown"), { headers: h }).then((r) => r.json()),
+      fetch(apiUrl("/api/admin/levels"), { headers: h }).then((r) => r.json()),
+      fetch(apiUrl("/api/admin/activity?days=7&limit=50"), { headers: h }).then((r) => r.json()),
+      fetch(apiUrl("/api/admin/word-quality?limit=20"), { headers: h }).then((r) => r.json()),
+      fetch(apiUrl("/api/admin/ai-providers"), { headers: h }).then((r) => r.json())
     ])
       .then(([s, d, lv, act, wq, aiP]) => {
         if (s.error) {
@@ -313,7 +314,7 @@ export default function AdminPanel({ setCurrentView }) {
     if (!token) return;
     setWordsLoading(true);
     try {
-      const r = await fetch(`/api/admin/words?${buildWordsQuery()}`, { headers: h });
+      const r = await fetch(apiUrl(`/api/admin/words?${buildWordsQuery()}`), { headers: h });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Kelimeler yüklenemedi");
       setWordsList(Array.isArray(d.items) ? d.items : []);
@@ -356,7 +357,7 @@ export default function AdminPanel({ setCurrentView }) {
     setErr("");
     setMsg("");
     try {
-      const res = await fetch(`/api/admin/words/${editWord._id}`, {
+      const res = await fetch(apiUrl(`/api/admin/words/${editWord._id}`), {
         method: "PATCH",
         headers: h,
         body: JSON.stringify({
@@ -387,7 +388,7 @@ export default function AdminPanel({ setCurrentView }) {
     setErr("");
     setMsg("");
     try {
-      const res = await fetch(`/api/admin/words/${w._id}`, { method: "DELETE", headers: h });
+      const res = await fetch(apiUrl(`/api/admin/words/${w._id}`), { method: "DELETE", headers: h });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Silinemedi");
       setMsg("Kelime silindi.");
@@ -402,7 +403,7 @@ export default function AdminPanel({ setCurrentView }) {
     if (!isAuthed || !token) return;
     const tick = async () => {
       try {
-        const r = await fetch("/api/admin/ai-providers", {
+        const r = await fetch(apiUrl("/api/admin/ai-providers"), {
           headers: { "Content-Type": "application/json", "X-Admin-Token": token }
         });
         const d = await r.json();
@@ -423,7 +424,7 @@ export default function AdminPanel({ setCurrentView }) {
       const qs = new URLSearchParams();
       if (classFilterQ.trim()) qs.set("q", classFilterQ.trim());
       const qstr = qs.toString();
-      const r = await fetch(`/api/admin/classrooms${qstr ? `?${qstr}` : ""}`, { headers: h });
+      const r = await fetch(apiUrl(`/api/admin/classrooms${qstr ? `?${qstr}` : ""}`), { headers: h });
       const d = await r.json();
       if (d.error) throw new Error(d.error);
       setClassrooms(d.items || []);
@@ -436,7 +437,7 @@ export default function AdminPanel({ setCurrentView }) {
 
   useEffect(() => {
     if (!isAuthed || !token) return;
-    fetch(`/api/admin/users?role=staff&limit=200&sort=username&order=asc`, { headers: h })
+    fetch(apiUrl(`/api/admin/users?role=staff&limit=200&sort=username&order=asc`), { headers: h })
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.items)) setTeachersPick(d.items);
@@ -463,7 +464,7 @@ export default function AdminPanel({ setCurrentView }) {
         .split(/[,;]/)
         .map((t) => t.trim())
         .filter(Boolean);
-      const res = await fetch("/api/admin/classrooms", {
+      const res = await fetch(apiUrl("/api/admin/classrooms"), {
         method: "POST",
         headers: h,
         body: JSON.stringify({
@@ -521,7 +522,7 @@ export default function AdminPanel({ setCurrentView }) {
         .split(/[,;]/)
         .map((t) => t.trim())
         .filter(Boolean);
-      const res = await fetch(`/api/admin/classrooms/${editClassroom._id}`, {
+      const res = await fetch(apiUrl(`/api/admin/classrooms/${editClassroom._id}`), {
         method: "PATCH",
         headers: h,
         body: JSON.stringify({
@@ -553,7 +554,7 @@ export default function AdminPanel({ setCurrentView }) {
     setMsg("");
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/login", {
+      const res = await fetch(apiUrl("/api/admin/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
@@ -596,7 +597,7 @@ export default function AdminPanel({ setCurrentView }) {
     setMsg("");
     setErr("");
     try {
-      const res = await fetch("/api/admin/words", {
+      const res = await fetch(apiUrl("/api/admin/words"), {
         method: "POST",
         headers: h,
         body: JSON.stringify(single)
@@ -616,7 +617,7 @@ export default function AdminPanel({ setCurrentView }) {
     setMsg("");
     setErr("");
     try {
-      const res = await fetch("/api/admin/words/import", {
+      const res = await fetch(apiUrl("/api/admin/words/import"), {
         method: "POST",
         headers: h,
         body: JSON.stringify({ csv: csvText })
@@ -675,7 +676,7 @@ export default function AdminPanel({ setCurrentView }) {
           .map((x) => x.trim())
           .filter(Boolean)
       };
-      const res = await fetch(`/api/admin/users/${editUser._id}/stats`, {
+      const res = await fetch(apiUrl(`/api/admin/users/${editUser._id}/stats`), {
         method: "PUT",
         headers: h,
         body: JSON.stringify(payload)
@@ -683,7 +684,7 @@ export default function AdminPanel({ setCurrentView }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Kaydetme başarısız");
       if (editForm.role && editForm.role !== editUser.role) {
-        const roleRes = await fetch(`/api/admin/users/${editUser._id}/role`, {
+        const roleRes = await fetch(apiUrl(`/api/admin/users/${editUser._id}/role`), {
           method: "PUT",
           headers: h,
           body: JSON.stringify({ role: editForm.role })
@@ -725,7 +726,7 @@ export default function AdminPanel({ setCurrentView }) {
         premiumUntil: editForm.premiumUntilLocal ? new Date(editForm.premiumUntilLocal).toISOString() : null,
         aiPlus: Boolean(editForm.aiPlus)
       };
-      const res = await fetch(`/api/admin/users/${editUser._id}/premium`, {
+      const res = await fetch(apiUrl(`/api/admin/users/${editUser._id}/premium`), {
         method: "PUT",
         headers: h,
         body: JSON.stringify(body)

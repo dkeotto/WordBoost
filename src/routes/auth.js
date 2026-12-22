@@ -6,6 +6,21 @@ const { sendVerificationEmail, sendPasswordResetEmail } = require('../mail');
 const { authLimiter } = require('../middleware/rateLimiters');
 const { JWT_SECRET } = require('../config');
 const { oauthCodes } = require('../lib/oauthCodes');
+const { issueCode, checkCode, clearCode } = require('../lib/verificationCodes');
+
+const MIN_PASSWORD = 8;
+const PASSWORD_ERROR = `Şifre en az ${MIN_PASSWORD} karakter olmalı`;
+const TOO_MANY_CODES = 'Bu hesap için çok fazla kod istendi. Bir saat sonra tekrar dene.';
+const CODE_ERRORS = {
+  invalid: 'Kod geçersiz veya süresi dolmuş',
+  locked: 'Çok fazla yanlış deneme yapıldı. Yeni bir kod iste.',
+};
+
+function isValidPassword(p) {
+  return typeof p === 'string' && p.length >= MIN_PASSWORD && p.length <= 200;
+}
+
+const cleanAvatar = (avatar) => (avatar && avatar !== '??' ? avatar : '');
 
 const router = express.Router();
 
@@ -33,18 +48,18 @@ router.post('/register', authLimiter, async (req, res) => {
     const usernameTrim = String(username || '').trim();
 
     if (!usernameTrim || !emailNorm || !password) {
-      return res.status(400).json({ error: 'Kullanici adi, email ve sifre gerekli' });
+      return res.status(400).json({ error: 'Kullanıcı adı, e-posta ve şifre gerekli' });
     }
+    if (!isValidPassword(password)) return res.status(400).json({ error: PASSWORD_ERROR });
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailNorm)) {
-      return res.status(400).json({ error: 'Gecersiz email formati' });
+      return res.status(400).json({ error: 'E-posta adresi geçersiz' });
     }
 
     let user = await User.findOne({ username: usernameTrim });
     if (!user) user = await findUserByEmail(emailNorm);
 
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
     const hashed = await bcrypt.hash(password, 10);
 
     if (user) {
@@ -52,8 +67,8 @@ router.post('/register', authLimiter, async (req, res) => {
         user.username = usernameTrim;
         user.email = emailNorm;
         user.password = hashed;
-        user.verificationCode = verificationCode;
-        user.verificationCodeExpires = Date.now() + 3600000;
+        const verificationCode = issueCode(user);
+        if (!verificationCode) return res.status(429).json({ error: TOO_MANY_CODES });
         await user.save();
 
         const mailResult = await sendVerificationEmail(emailNorm, usernameTrim, verificationCode);
@@ -75,11 +90,13 @@ router.post('/register', authLimiter, async (req, res) => {
       }
 
       if (normalizeEmail(user.email) === emailNorm) {
-        return res.status(400).json({ error: 'Email zaten kullaniliyor' });
+        return res.status(400).json({ error: 'Bu e-posta zaten kullanılıyor' });
       }
-      return res.status(400).json({ error: 'Kullanici adi zaten kullaniliyor' });
+      return res.status(400).json({ error: 'Bu kullanıcı adı zaten kullanılıyor' });
     }
 
+    const codeFields = {};
+    const verificationCode = issueCode(codeFields);
     user = await User.create({
       username: usernameTrim,
       email: emailNorm,
@@ -87,8 +104,7 @@ router.post('/register', authLimiter, async (req, res) => {
       nickname: usernameTrim,
       badges: [BADGES.NEWBIE.id],
       isVerified: false,
-      verificationCode,
-      verificationCodeExpires: Date.now() + 3600000 // 1 saat ge?erli
+      ...codeFields
     });
 
     const mailResult = await sendVerificationEmail(emailNorm, usernameTrim, verificationCode);
@@ -111,7 +127,7 @@ router.post('/register', authLimiter, async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Register error" });
+    res.status(500).json({ error: "Kayıt tamamlanamadı. Biraz sonra tekrar dene." });
   }
 });
 
@@ -122,54 +138,51 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
     const user = await findUserByEmail(email);
 
     if (!user) {
-      // G?venlik: Kullan?c? yoksa bile "g?nderildi" de (User enumeration prevention)
-      // Ama user experience i?in ?imdilik hata d?nelim
-      return res.status(404).json({ error: "Bu email ile kay?tl? kullan?c? bulunamad?" });
+      // Hesabın olmadığını söylemek bilinçli bir tercih: kullanıcı yanlış adres yazdığını anlasın.
+      return res.status(404).json({ error: "Bu e-posta ile kayıtlı kullanıcı bulunamadı" });
     }
 
-    const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-    user.verificationCode = resetCode; // Reuse verification code field
-    user.verificationCodeExpires = Date.now() + 3600000; // 1 hour
+    const resetCode = issueCode(user);
+    if (!resetCode) return res.status(429).json({ error: TOO_MANY_CODES });
     await user.save();
 
     const mailResult = await sendPasswordResetEmail(user.email, resetCode);
 
     if (!mailResult.success) {
-      return res.status(500).json({ error: "?ifre s?f?rlama maili g?nderilemedi" });
+      return res.status(500).json({ error: "Şifre sıfırlama e-postası gönderilemedi" });
     }
 
 
-    res.json({ success: true, message: "S?f?rlama kodu g?nderildi" });
+    res.json({ success: true, message: "Sıfırlama kodu gönderildi" });
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Error sending email" });
+    res.status(500).json({ error: "E-posta gönderilemedi. Biraz sonra tekrar dene." });
   }
 });
 
 router.post('/reset-password', authLimiter, async (req, res) => {
   try {
     const { email, code, newPassword } = req.body;
+    if (!isValidPassword(newPassword)) return res.status(400).json({ error: PASSWORD_ERROR });
     const user = await findUserByEmail(email);
 
-    if (!user) return res.status(404).json({ error: 'Kullanici bulunamadi' });
+    if (!user) return res.status(404).json({ error: 'Kullanıcı bulunamadı' });
 
-    const codeNorm = normalizeVerificationCode(code);
-    if (user.verificationCode !== codeNorm || user.verificationCodeExpires < Date.now()) {
-      return res.status(400).json({ error: 'Gecersiz veya suresi dolmus kod' });
-    }
+    const codeStatus = await checkCode(User, user._id, normalizeVerificationCode(code));
+    if (codeStatus !== 'ok') return res.status(400).json({ error: CODE_ERRORS[codeStatus] });
 
     const hashed = await bcrypt.hash(newPassword, 10);
     user.password = hashed;
-    user.verificationCode = undefined;
-    user.verificationCodeExpires = undefined;
+    user.passwordChangedAt = new Date(); // eski oturumlar kapanır
+    clearCode(user);
     await user.save();
 
-    res.json({ success: true, message: "?ifre ba?ar?yla g?ncellendi" });
+    res.json({ success: true, message: "Şifre başarıyla güncellendi" });
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Reset error" });
+    res.status(500).json({ error: "Şifre sıfırlanamadı. Biraz sonra tekrar dene." });
   }
 });
 
@@ -180,21 +193,19 @@ router.post('/verify-email', authLimiter, async (req, res) => {
     const codeNorm = normalizeVerificationCode(code);
 
     if (!emailNorm || !codeNorm) {
-      return res.status(400).json({ error: 'Email ve kod gerekli' });
+      return res.status(400).json({ error: 'E-posta ve kod gerekli' });
     }
 
     const user = await findUserByEmail(emailNorm);
 
-    if (!user) return res.status(400).json({ error: 'Kullanici bulunamadi' });
-    if (user.isVerified) return res.status(400).json({ error: 'Hesap zaten dogrulanmis' });
+    if (!user) return res.status(400).json({ error: 'Kullanıcı bulunamadı' });
+    if (user.isVerified) return res.status(400).json({ error: 'Hesap zaten doğrulanmış' });
 
-    if (user.verificationCode !== codeNorm || user.verificationCodeExpires < Date.now()) {
-      return res.status(400).json({ error: 'Gecersiz veya suresi dolmus kod' });
-    }
+    const codeStatus = await checkCode(User, user._id, codeNorm);
+    if (codeStatus !== 'ok') return res.status(400).json({ error: CODE_ERRORS[codeStatus] });
 
     user.isVerified = true;
-    user.verificationCode = undefined;
-    user.verificationCodeExpires = undefined;
+    clearCode(user);
     await user.save();
 
     const token = jwt.sign(
@@ -219,7 +230,7 @@ router.post('/verify-email', authLimiter, async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Verification error" });
+    res.status(500).json({ error: "Doğrulama tamamlanamadı. Biraz sonra tekrar dene." });
   }
 });
 
@@ -232,13 +243,15 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!user) user = await findUserByEmail(loginId);
 
     if (!user) {
-      return res.status(400).json({ error: 'Kullanici bulunamadi' });
+      return res.status(400).json({ error: 'Kullanıcı bulunamadı' });
     }
 
-    // ?ifre kontrol?
-    const valid = await bcrypt.compare(password, user.password);
+    if (!user.password) {
+      return res.status(400).json({ error: 'Bu hesap Google ile açılmış. "Google ile giriş" düğmesini kullan.' });
+    }
+    const valid = await bcrypt.compare(String(password || ''), user.password);
     if (!valid) {
-      return res.status(400).json({ error: "?ifre yanl??" });
+      return res.status(400).json({ error: "Şifre yanlış" });
     }
 
     if (!user.isVerified) {
@@ -262,7 +275,7 @@ router.post('/login', authLimiter, async (req, res) => {
       user: {
         username: user.username,
         nickname: user.nickname || user.username,
-        avatar: user.avatar || "??",
+        avatar: cleanAvatar(user.avatar),
         bio: user.bio || "",
         stats: user.stats,
         streak: user.streak,
@@ -272,7 +285,7 @@ router.post('/login', authLimiter, async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Login error" });
+    res.status(500).json({ error: "Giriş yapılamadı. Biraz sonra tekrar dene." });
   }
 });
 
@@ -297,7 +310,7 @@ function createExchangeHandler({ codes, findUserById, signToken }) {
         user: {
           username: user.username,
           nickname: user.nickname || user.username,
-          avatar: user.avatar || "??",
+          avatar: cleanAvatar(user.avatar),
           bio: user.bio || "",
           stats: user.stats,
           streak: user.streak,
