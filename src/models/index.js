@@ -52,6 +52,11 @@ const UserSchema = new mongoose.Schema({
 
   streak: { type: Number, default: 0 },
   lastStudyDate: Date,
+  /** Bugün puan yazılan sorular: aynı soru günde bir kez sayılır. */
+  scored: {
+    dayKey: { type: String, select: false },
+    keys: { type: [String], default: undefined, select: false },
+  },
 
   badges: [String],
 

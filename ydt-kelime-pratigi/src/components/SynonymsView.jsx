@@ -12,7 +12,8 @@ const keyOf = (q) => `${q?.level || "ALL"}__${q?.question || ""}__${q?.correct |
 const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
   const [level, setLevel] = useState("ALL");
   const [questionIndex, setQuestionIndex] = useState(0);
-  const [selected, setSelected] = useState("");
+  // Verilen cevaplar: geri dönülen soru cevaplanmış hâliyle açılır, yeniden cevaplanamaz.
+  const [answers, setAnswers] = useState({});
   const [isLocked, setIsLocked] = useState(false);
   const [score, setScore] = useState({ correct: 0, wrong: 0 });
   const [recentKeys, setRecentKeys] = useState([]);
@@ -44,7 +45,6 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
     if (Array.isArray(allQuestions)) {
       const t = setTimeout(() => {
         setQuestionIndex(0);
-        setSelected("");
         setIsLocked(false);
         setRecentKeys([]);
       }, 0);
@@ -62,6 +62,7 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
   const randomizedPool = useMemo(() => shuffleArray(questionPool), [questionPool]);
 
   const question = randomizedPool[questionIndex % Math.max(1, randomizedPool.length)];
+  const selected = (question && answers[keyOf(question)]) || "";
   const correct = question?.correct || "";
   const questionNo = (questionIndex % Math.max(1, randomizedPool.length)) + 1;
   const total = Math.max(1, randomizedPool.length);
@@ -78,7 +79,6 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
       const next = [...prev, currentKey].slice(-RECENT_LIMIT);
       return next;
     });
-    setSelected("");
     setIsLocked(false);
 
     if (delta < 0) {
@@ -94,6 +94,7 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
       const k = keyOf(candidate);
       if (len <= RECENT_LIMIT || !recentSet.has(k) || tries === len - 1) break;
     }
+    if (nextIndex <= questionIndex) setAnswers({}); // deste bitti: yeni tur
     setQuestionIndex(nextIndex);
   };
 
@@ -105,7 +106,7 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
   const answer = (value) => {
     if (!question || selected || isLocked) return;
     setIsLocked(true);
-    setSelected(value);
+    setAnswers((prev) => ({ ...prev, [keyOf(question)]: value }));
     const isCorrect = value === correct;
     if (isCorrect) {
       setScore((s) => ({ ...s, correct: s.correct + 1 }));
@@ -115,7 +116,7 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
       if (playSound) playSound("wrong");
     }
     if (onTrackAnswer) {
-      onTrackAnswer("synonyms", isCorrect, question.level || "ALL");
+      onTrackAnswer("synonyms", isCorrect, question.level || "ALL", keyOf(question));
     }
     if (isCorrect) {
       autoNextTimer.current = setTimeout(() => {
@@ -150,7 +151,6 @@ const SynonymsView = ({ playSound, onTrackAnswer, words }) => {
           onChange={(lv) => {
             setLevel(lv);
             setQuestionIndex(0);
-            setSelected("");
             setRecentKeys([]);
           }}
           label="Seviye"

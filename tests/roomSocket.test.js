@@ -50,9 +50,21 @@ test('kimse başkasının puanını değiştiremez, tek seferde bir puan alır',
   const { roomCode } = await host.ask('create-room', { username: 'Host' });
   const guest = connect('g3');
   await guest.ask('join-room', { username: 'Guest', roomCode });
-  guest.emit('update-stats', { roomCode, username: 'Host', studied: 500, known: 500 });
+  guest.emit('update-stats', { roomCode, username: 'Host', studied: 500, known: 500, term: 'infect' });
   assert.equal(host.last('sync-stats').stats.Host.known, 0);
   assert.equal(host.last('sync-stats').stats.Guest.known, 1);
+});
+
+test('bir kelime odada bir kez puan verir; cevap sonradan değiştirilemez', async () => {
+  const connect = setup();
+  const host = connect('h9');
+  const { roomCode } = await host.ask('create-room', { username: 'Host' });
+  for (const term of ['infect', 'infect', ' Infect ']) host.emit('update-stats', { roomCode, known: 1, term });
+  host.emit('update-stats', { roomCode, unknown: 1, term: 'infect' });
+  host.emit('update-stats', { roomCode, known: 1 });
+  assert.deepEqual([host.last('sync-stats').stats.Host.known, host.last('sync-stats').stats.Host.unknown], [1, 0]);
+  host.emit('update-stats', { roomCode, known: 1, term: 'abandon' });
+  assert.equal(host.last('sync-stats').stats.Host.known, 2);
 });
 
 test('yalnızca yönetici kart ve seviye değiştirir; yönetici çıkınca sıradaki yönetici olur', async () => {

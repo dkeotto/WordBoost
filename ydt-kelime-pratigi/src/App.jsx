@@ -49,6 +49,8 @@ import { applySeo } from "./seo/applySeo";
 import { getAnalytics } from "./utils/analytics";
 import { speak } from "./utils/speech";
 import { feedbackFor, countToday } from "./utils/answerFeedback";
+import { answersToday, lockedAnswer, addToHistory, nextOpenIndex, claimGuestItem } from "./utils/answerLock";
+import AnswerLockNote from "./components/AnswerLockNote";
 import { readDailyGoal } from "./components/home/homeData";
 import { toggleFavoriteIn } from "./utils/favorites";
 import { buildRoomDeck, filterByLevel, roomCardIndex } from "./utils/practiceDeck";
@@ -187,7 +189,7 @@ const PracticeView = ({
     resetStats, setPracticeLevel, practiceLevel,
     isFlipped, flipCard, showHint, setShowHint, showExample, setShowExample, 
     feedback, feedbackMessage, favorites, toggleFavorite, speakWord,
-    isHost, isAutoAdvance, setIsAutoAdvance
+    isHost, isAutoAdvance, setIsAutoAdvance, locked
   }) => (
     <div className="practice">
       {isHost && isInRoom && (
@@ -254,9 +256,10 @@ const PracticeView = ({
 
       <div className="controls">
         <div className="answer-buttons">
-          <button className="btn-unknown" onClick={() => handleAnswer(false)} disabled={buttonCooldown}>✗ Bilmiyorum</button>
-          <button className="btn-known" onClick={() => handleAnswer(true)} disabled={buttonCooldown}>✓ Biliyorum</button>
+          <button className="btn-unknown" onClick={() => handleAnswer(false)} disabled={buttonCooldown || Boolean(locked)}>✗ Bilmiyorum</button>
+          <button className="btn-known" onClick={() => handleAnswer(true)} disabled={buttonCooldown || Boolean(locked)}>✓ Biliyorum</button>
         </div>
+        {locked && !feedback && !buttonCooldown && <AnswerLockNote known={locked.known} inRoom />}
         <div className="nav-buttons">
           <button className="btn-prev" onClick={prevWord} disabled={currentWordIndex === 0 || buttonCooldown}>← Önceki</button>
           <button className="btn-next" onClick={nextWord} disabled={currentWordIndex === practiceWords.length - 1 || buttonCooldown}>Sonraki →</button>
@@ -273,6 +276,9 @@ function App() {
   const [currentFavTab, setCurrentFavTab] = useState('words');
   const [testSource, setTestSource] = useState('all');
   const [customDeckWords, setCustomDeckWords] = useState(null);
+  // Özel destenin ve odanın başladığı an: daha önce cevaplanan kelime orada bir kez daha cevaplanabilir
+  const [deckStartedAt, setDeckStartedAt] = useState(0);
+  const [roomStartedAt, setRoomStartedAt] = useState(0);
   const [isAutoAdvance, setIsAutoAdvance] = useState(false);
   const [words, setWords] = useState([]);
   const [user, setUser] = useState(null);
@@ -441,6 +447,11 @@ function App() {
   }, [words, practiceLevel, customDeckWords, isInRoom, roomCode, roomLevel]);
 
   const currentWord = practiceWords[currentWordIndex];
+  // Cevaplanan kelime kilitlenir: geri dönüp aynı kelimeden yeniden puan alınamaz.
+  const todaysAnswers = useMemo(() => answersToday(practiceHistory), [practiceHistory]);
+  const lockSince = isInRoom ? roomStartedAt : practiceLevel === "CUSTOM" ? deckStartedAt : 0;
+  const locked = currentWord ? lockedAnswer(todaysAnswers, currentWord.term, lockSince) : null;
+  const openIndex = locked ? nextOpenIndex(practiceWords, currentWordIndex, todaysAnswers, lockSince) : -1;
   // Kelime listesine dayanan ekranlar, liste gelene kadar 0 yerine durum paneli gösterir.
   const needsWords = words.length === 0 && wordsStatus !== "ready" && !loadingWords && WORD_VIEWS.has(currentView);
   const uniqueWords = useMemo(() => [...new Map(words.map(w => [w.term, w])).values()], [words]);
@@ -468,13 +479,14 @@ function App() {
     setFeedback({ type, id: Date.now(), ...fx });
   };
 
+  const goToWord = (ni) => {
+    setCurrentWordIndex(ni);
+    setIsFlipped(false); setShowHint(false); setShowExample(false);
+    if (isInRoom) socket.emit('change-word', { roomCode, wordIndex: ni, term: practiceWords[ni].term });
+  };
+
   const nextWord = () => {
-    if (currentWordIndex < practiceWords.length - 1) {
-      const ni = currentWordIndex + 1;
-      setCurrentWordIndex(ni);
-      setIsFlipped(false); setShowHint(false); setShowExample(false);
-      if (isInRoom) socket.emit('change-word', { roomCode, wordIndex: ni, term: practiceWords[ni].term });
-    }
+    if (currentWordIndex < practiceWords.length - 1) goToWord(currentWordIndex + 1);
   };
 
   // Telaffuz: kullanıcının seçtiği aksan, hız ve cihazdaki en doğal ses (utils/speech)
@@ -483,13 +495,15 @@ function App() {
   };
 
   const handleAnswer = (isKnown) => {
-    if (buttonCooldown || !currentWord) return;
+    const answers = answersToday(practiceHistory);
+    if (buttonCooldown || !currentWord || lockedAnswer(answers, currentWord.term, lockSince)) return;
+    const repeat = Boolean(lockedAnswer(answers, currentWord.term)); // bugünkü puanı zaten sayıldı
     if (isInRoom) {
-      socket.emit('update-stats', { roomCode, username, studied: 1, known: isKnown ? 1 : 0, unknown: isKnown ? 0 : 1 });
+      socket.emit('update-stats', { roomCode, username, studied: 1, known: isKnown ? 1 : 0, unknown: isKnown ? 0 : 1, term: currentWord.term });
     }
 
     // Update React local state
-    setStats(prev => ({ ...prev, studied: prev.studied + 1, known: isKnown ? prev.known + 1 : prev.known, unknown: isKnown ? prev.unknown : prev.unknown + 1 }));
+    if (!repeat) setStats(prev => ({ ...prev, studied: prev.studied + 1, known: isKnown ? prev.known + 1 : prev.known, unknown: isKnown ? prev.unknown : prev.unknown + 1 }));
     let newWrong = [...wrongWords];
     if (!isKnown && !newWrong.some(w => w.term === currentWord.term)) {
         newWrong = [...newWrong, currentWord];
@@ -498,11 +512,11 @@ function App() {
     }
     setWrongWords(newWrong);
     
-    const newHistory = [{ term: currentWord.term, known: isKnown, date: new Date().toISOString() }, ...practiceHistory].slice(0, 1500);
+    const newHistory = addToHistory(practiceHistory, currentWord.term, isKnown);
     setPracticeHistory(newHistory);
     
     // Cevabı say. Geçmiş ve yanlış listesi aşağıdaki toplu eşitlemeyle gider.
-    if (user && user.token) {
+    if (user && user.token && !repeat) {
        fetch(apiUrl('/api/stats/update'), {
          method: 'POST',
          headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
@@ -512,18 +526,22 @@ function App() {
            unknown: isKnown ? 0 : 1,
            wordTerm: currentWord.term
          })
+       }).then(readResponseJson).then((data) => {
+         // Kelime başka bir cihazda sayılmışsa ekrandaki sayaç sunucuya uyar
+         if (data?.counted === false && data.stats) setStats(data.stats);
        }).catch(() => {});
     }
 
-    const nextCombo = isKnown ? combo + 1 : 0;
+    const nextCombo = repeat ? combo : isKnown ? combo + 1 : 0;
     setCombo(nextCombo);
-    const fx = feedbackFor({ known: isKnown, combo: nextCombo, todayCount: countToday(newHistory), goal: readDailyGoal() });
+    const fx = feedbackFor({ known: isKnown, combo: nextCombo, todayCount: countToday(newHistory), goal: readDailyGoal(), repeat });
     showFeedbackAnim(isKnown ? "correct" : "wrong", fx);
     // Kilometre taşlarında kutlama biraz daha uzun kalır
     const hold = fx.milestone ? 1400 : 820;
     triggerCooldown(hold);
     setTimeout(() => {
-      if (currentWordIndex < practiceWords.length - 1) nextWord();
+      const target = isInRoom ? currentWordIndex + 1 : nextOpenIndex(practiceWords, currentWordIndex, answers, lockSince);
+      if (target > 0 && target < practiceWords.length) goToWord(target);
       else alert("Tebrikler! Tüm kelimeleri tamamladın.");
     }, hold);
   };
@@ -535,6 +553,7 @@ function App() {
     setRoomLevel(data.deck?.level || "ALL");
     setRoomCard(data.deck || null);
     setIsHost(Boolean(data.isHost));
+    setRoomStartedAt(Date.now());
     setIsInRoom(true);
     setError('');
     setCurrentView("room");
@@ -592,6 +611,7 @@ function App() {
     const deck = words.filter(w => norm.includes(w.term.toLowerCase()));
     if (!deck.length) return alert("Kelimeler bulunamadı.");
     setCustomDeckWords(deck);
+    setDeckStartedAt(Date.now());
     setPracticeLevel("CUSTOM");
     setCurrentWordIndex(0);
     setCurrentView("practice");
@@ -607,6 +627,7 @@ function App() {
     localStorage.removeItem('ydt_wrongWords');
     localStorage.removeItem('ydt_practiceHistory');
     localStorage.removeItem('ydt_moduleStats');
+    localStorage.removeItem('ydt_scored_items');
     localStorage.removeItem('ydt_favorites_bundle');
     
     syncReadyRef.current = false;
@@ -632,7 +653,8 @@ function App() {
     fetch(apiUrl('/api/stats/reset'), { method: 'POST', headers: { 'Authorization': user.token } }).catch(() => {});
   };
 
-  const trackModuleAnswer = (type, isCorrect, level) => {
+  /** Oyun cevabı. item: sorunun kimliği; aynı soru günde bir kez sayılır. */
+  const trackModuleAnswer = (type, isCorrect, level, item) => {
     if (user && user.token) {
       fetch(apiUrl('/api/stats/update'), {
         method: 'POST',
@@ -645,18 +667,22 @@ function App() {
           known: isCorrect ? 1 : 0,
           unknown: isCorrect ? 0 : 1,
           module: type,
-          level: level
+          level: level,
+          item
         })
       }).then(async r => {
         const data = await readResponseJson(r);
         if (data.success) {
           setUser(prev => ({ ...prev, stats: data.stats, streak: data.streak, badges: data.badges }));
+          if (data.stats) setStats(data.stats);
           if (data.newBadges && data.newBadges.length > 0) {
             setNewBadgeNotification({ badges: data.newBadges });
           }
         }
       }).catch(err => console.error("Module stats update failed:", err));
+      return; // sayaç sunucunun cevabıyla güncellenir
     }
+    if (!claimGuestItem(type, item)) return;
     setStats(prev => ({
       studied: prev.studied + 1,
       known: isCorrect ? prev.known + 1 : prev.known,
@@ -1024,6 +1050,8 @@ function App() {
               practiceWords={practiceWords}
               currentWord={currentWord}
               handleAnswer={handleAnswer}
+              locked={locked}
+              goToOpenWord={openIndex >= 0 ? () => goToWord(openIndex) : null}
               buttonCooldown={buttonCooldown}
               prevWord={() => { setCurrentWordIndex(prev => Math.max(0, prev - 1)); setIsFlipped(false); setShowHint(false); setShowExample(false); }}
               nextWord={nextWord}
@@ -1059,6 +1087,7 @@ function App() {
             practiceWords={practiceWords}
             currentWord={currentWord}
             handleAnswer={handleAnswer}
+            locked={locked}
             buttonCooldown={buttonCooldown}
             prevWord={() => setCurrentWordIndex(prev => Math.max(0, prev - 1))}
             nextWord={nextWord}
@@ -1241,7 +1270,7 @@ function App() {
         <DrawRevealGame 
           words={words} 
           user={user} 
-          onUpdateStats={(isCorrect) => trackModuleAnswer("draw", isCorrect)} 
+          onUpdateStats={(isCorrect, term) => trackModuleAnswer("draw", isCorrect, undefined, term)} 
           speakWord={speakWord} 
           favorites={favorites?.words || []} 
           toggleFavorite={toggleFavorite} 

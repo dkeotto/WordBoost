@@ -16,11 +16,19 @@ const UNKNOWN_DETAILS = [
 const pick = (list, seed) => list[Math.abs(Math.floor(seed ?? Math.random() * 1e6)) % list.length];
 
 /**
- * @param {{known: boolean, combo: number, todayCount: number, goal: number, seed?: number}} p
+ * @param {{known: boolean, combo: number, todayCount: number, goal: number, seed?: number, repeat?: boolean}} p
  *   combo: bu cevap dahil üst üste doğru sayısı; todayCount: bu cevap dahil bugün çalışılan kelime
  * @returns {{tone: 'known'|'unknown'|'combo'|'goal', title: string, detail: string, milestone: boolean}}
  */
-export function feedbackFor({ known, combo = 0, todayCount = 0, goal = 0, seed }) {
+export function feedbackFor({ known, combo = 0, todayCount = 0, goal = 0, seed, repeat = false }) {
+  if (repeat) {
+    return {
+      tone: known ? "known" : "unknown",
+      title: known ? "Tekrar edildi" : "Tekrar listende kalıyor",
+      detail: "Bu kelimenin bugünkü puanı daha önce sayıldı",
+      milestone: false,
+    };
+  }
   if (goal > 0 && todayCount === goal) {
     return {
       tone: "goal",
@@ -48,7 +56,7 @@ export function feedbackFor({ known, combo = 0, todayCount = 0, goal = 0, seed }
   return { tone: "unknown", title: "Tekrar listesine eklendi", detail: pick(UNKNOWN_DETAILS, seed), milestone: false };
 }
 
-const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+export const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** Çalışma geçmişinde bugüne (yerel saat) ait kayıt sayısı. */
 export function countToday(history, now = new Date()) {

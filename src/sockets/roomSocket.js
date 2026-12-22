@@ -104,7 +104,7 @@ function registerRoomSocket(io) {
         roomHosts.set(roomCode, username);
         roomStats.set(roomCode, { [username]: emptyStat() });
         roomDecks.set(roomCode, deck);
-        roomUsers.set(socket.id, { roomCode, username, joinedAt: Date.now() });
+        roomUsers.set(socket.id, { roomCode, username, joinedAt: Date.now(), answered: new Set() });
         socket.join(roomCode);
 
         reply({
@@ -138,7 +138,7 @@ function registerRoomSocket(io) {
         }
 
         stats[username] = emptyStat();
-        roomUsers.set(socket.id, { roomCode, username, joinedAt: Date.now() });
+        roomUsers.set(socket.id, { roomCode, username, joinedAt: Date.now(), answered: new Set() });
         socket.join(roomCode);
 
         reply({
@@ -153,13 +153,16 @@ function registerRoomSocket(io) {
       }
     });
 
-    // PUAN: herkes yalnızca kendi puanını, her seferinde bir cevap olarak artırır
+    // PUAN: herkes yalnızca kendi puanını artırır; bir kelime odada bir kez sayılır
     socket.on('update-stats', (payload) => {
       const member = roomUsers.get(socket.id);
       const mine = member && roomStats.get(member.roomCode)?.[member.username];
       if (!mine) return;
       const known = Number(payload?.known) > 0;
       if (!known && !(Number(payload?.unknown) > 0)) return;
+      const term = typeof payload.term === 'string' ? payload.term.trim().toLowerCase().slice(0, 100) : '';
+      if (!term || member.answered.has(term)) return;
+      member.answered.add(term);
       mine.studied += 1;
       if (known) mine.known += 1;
       else mine.unknown += 1;

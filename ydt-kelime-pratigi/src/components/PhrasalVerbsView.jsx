@@ -42,7 +42,8 @@ const keyOf = (q) => `${q?.level || "ALL"}__${q?.base || ""}__${q?.correct || ""
 const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
   const [level, setLevel] = useState("ALL");
   const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState("");
+  // Verilen cevaplar: geri dönülen soru cevaplanmış hâliyle açılır, yeniden cevaplanamaz.
+  const [answers, setAnswers] = useState({});
   const [isLocked, setIsLocked] = useState(false);
   const [score, setScore] = useState({ correct: 0, wrong: 0 });
   const [recentKeys, setRecentKeys] = useState([]);
@@ -73,7 +74,6 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
     if (Array.isArray(allQuestions)) {
       const t = setTimeout(() => {
         setIndex(0);
-        setSelected("");
         setIsLocked(false);
         setRecentKeys([]);
       }, 0);
@@ -90,6 +90,7 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
   const randomizedPool = useMemo(() => shuffleSeeded(filtered, hashStr(filtered.map((q) => q.correct).join("|"))), [filtered]);
 
   const question = randomizedPool[index % Math.max(1, randomizedPool.length)];
+  const selected = (question && answers[keyOf(question)]) || "";
   const questionNo = (index % Math.max(1, randomizedPool.length)) + 1;
   const total = Math.max(1, randomizedPool.length);
   const progress = Math.round((questionNo / total) * 100);
@@ -104,7 +105,7 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
   const answer = (value) => {
     if (!question || selected || isLocked) return;
     setIsLocked(true);
-    setSelected(value);
+    setAnswers((prev) => ({ ...prev, [keyOf(question)]: value }));
     const isCorrect = value === question.correct;
     if (isCorrect) {
       setScore((s) => ({ ...s, correct: s.correct + 1 }));
@@ -114,7 +115,7 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
       if (playSound) playSound("wrong");
     }
     if (onTrackAnswer) {
-      onTrackAnswer("phrasal", isCorrect, question.level || "ALL");
+      onTrackAnswer("phrasal", isCorrect, question.level || "ALL", keyOf(question));
     }
     if (isCorrect) {
       autoNextTimer.current = setTimeout(() => {
@@ -131,7 +132,6 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
     const len = randomizedPool.length;
     const currentKey = keyOf(question);
     setRecentKeys((prev) => [...prev, currentKey].slice(-RECENT_LIMIT));
-    setSelected("");
     setIsLocked(false);
     let nextIndex = index;
     for (let tries = 0; tries < len; tries += 1) {
@@ -140,12 +140,12 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
       const k = keyOf(candidate);
       if (len <= RECENT_LIMIT || !recentSet.has(k) || tries === len - 1) break;
     }
+    if (nextIndex <= index) setAnswers({}); // deste bitti: yeni tur
     setIndex(nextIndex);
   };
 
   const prev = () => {
     if (autoNextTimer.current) clearTimeout(autoNextTimer.current);
-    setSelected("");
     setIndex((i) => Math.max(0, i - 1));
     setIsLocked(false);
   };
@@ -166,7 +166,6 @@ const PhrasalVerbsView = ({ playSound, onTrackAnswer, words }) => {
           onChange={(lv) => {
             setLevel(lv);
             setIndex(0);
-            setSelected("");
             setRecentKeys([]);
           }}
           label="Seviye"

@@ -5,6 +5,7 @@ import WordOfTheDayCard from "./WordOfTheDayCard";
 import DailyGoalCard from "./DailyGoalCard";
 import TipCard from "./TipCard";
 import VoiceSettings from "../VoiceSettings";
+import AnswerLockNote from "../AnswerLockNote";
 import { lastSevenDays, readDailyGoal } from "./homeData";
 import "./home.css";
 
@@ -39,6 +40,8 @@ export default function PracticeHome({
   practiceWords,
   currentWord,
   handleAnswer,
+  locked,
+  goToOpenWord,
   buttonCooldown,
   prevWord,
   nextWord,
@@ -64,6 +67,8 @@ export default function PracticeHome({
   wrongWordsCount,
 }) {
   const goal = readDailyGoal();
+  // Daha önce cevaplanan kelimeye dönüldü (cevap animasyonu sırasında değil)
+  const reviewing = Boolean(locked) && !feedback && !buttonCooldown;
   const today = useMemo(() => lastSevenDays(practiceHistory)[6]?.studied || 0, [practiceHistory]);
   const total = practiceWords.length;
   const position = total ? currentWordIndex + 1 : 0;
@@ -194,13 +199,14 @@ export default function PracticeHome({
         )}
 
         <div className="home-answers">
-          <button type="button" className={`home-ans home-ans--no ${feedback?.type === "wrong" ? "is-flash" : ""}`} onClick={() => handleAnswer(false)} disabled={buttonCooldown || !currentWord}>
+          <button type="button" className={`home-ans home-ans--no ${feedback?.type === "wrong" ? "is-flash" : ""} ${reviewing && !locked.known ? "is-picked" : ""}`} onClick={() => handleAnswer(false)} disabled={buttonCooldown || !currentWord || Boolean(locked)}>
             <Icon name="x" size={18} /> Bilmiyorum
           </button>
-          <button type="button" className={`home-ans home-ans--yes ${feedback?.type === "correct" ? "is-flash" : ""}`} onClick={() => handleAnswer(true)} disabled={buttonCooldown || !currentWord}>
+          <button type="button" className={`home-ans home-ans--yes ${feedback?.type === "correct" ? "is-flash" : ""} ${reviewing && locked.known ? "is-picked" : ""}`} onClick={() => handleAnswer(true)} disabled={buttonCooldown || !currentWord || Boolean(locked)}>
             <Icon name="check" size={18} /> Biliyorum
           </button>
         </div>
+        {reviewing ? <AnswerLockNote known={locked.known} onContinue={goToOpenWord} /> : null}
 
         <div className="home-nav">
           <button type="button" className="home-textbtn" onClick={prevWord} disabled={currentWordIndex === 0 || buttonCooldown}>

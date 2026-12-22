@@ -481,7 +481,7 @@ const SpeakingView = ({
     );
     if (isCorrect) { setScore((s) => ({ ...s, correct: s.correct + 1 })); playSound?.("correct"); }
     else           { setScore((s) => ({ ...s, wrong:   s.wrong   + 1 })); playSound?.("wrong"); }
-    onTrackAnswer?.("speaking", isCorrect, question.level || "ALL");
+    onTrackAnswer?.("speaking", isCorrect, question.level || "ALL", question.target);
     if (isCorrect) advanceTimer.current = setTimeout(advance, 1500);
   }, [question, playSound, onTrackAnswer, advance]);
 
