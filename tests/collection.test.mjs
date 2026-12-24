@@ -4,7 +4,8 @@ import server from "../src/lib/collection.js";
 import { PAINTINGS as SERVER_PAINTINGS } from "../src/constants/paintings.js";
 import { BADGES as SERVER_BADGES } from "../src/constants/badges.js";
 import { memoryUser } from "./fixtures/memoryUser.js";
-import { PAINTINGS, RARITIES, paintingUrl } from "../ydt-kelime-pratigi/src/constants/paintings.js";
+import catalog from "../src/lib/paintingCatalog.js";
+import { PAINTINGS, RARITIES, applyPaintingEdits, paintingUrl } from "../ydt-kelime-pratigi/src/constants/paintings.js";
 import { BADGES } from "../ydt-kelime-pratigi/src/constants/badges.js";
 import { DIFFICULTIES, tileCount, nextOpenTiles, buildQuestion, collectionSummary, collectorTitle } from "../ydt-kelime-pratigi/src/utils/puzzleRules.js";
 import { LEARNING_TIPS } from "../ydt-kelime-pratigi/src/data/learningTips.js";
@@ -78,6 +79,33 @@ test("koleksiyoner unvanları kart sayısıyla yükselir", () => {
   assert.equal(collectorTitle(["collector_3", "collector_10"]), "Kıdemli Koleksiyoner");
   const s = collectionSummary({ "mona-lisa": { n: 2 }, "flaming-june": { n: 1 }, uydurma: { n: 1 } });
   assert.deepEqual([s.count, s.total, s.value, s.title, s.next.need], [2, 30, 260, null, 3]);
+});
+
+test("yönetici değişikliği: gizlenen tablo çıkmaz ama kazanılmış kart görünür, eklenen tablo çıkar", () => {
+  const edits = [
+    ...["starry-night", "pearl-earring", "the-scream"].map((id) => ({ id, hidden: true })),
+    { id: "tablo-1", title: "Yeni", artist: "Ressam", year: 2000, rarity: "legendary", value: 300, imageVersion: 5 },
+  ];
+  const open = catalog.openPaintings(edits);
+  assert.deepEqual(Object.keys(open).filter((id) => open[id] === "legendary"), ["mona-lisa", "tablo-1"]);
+  const rolls = [0.99, 0.99];
+  assert.equal(server.pickPainting("hard", { "mona-lisa": { n: 1 } }, () => rolls.shift(), open), "tablo-1");
+  assert.equal(server.pickPainting("hard", {}, () => 0.99, { "hay-wain": "common" }), "hay-wain", "nadirlikte tablo kalmadıysa başkası");
+  const s = collectionSummary({ "the-scream": { n: 1 } }, applyPaintingEdits(edits));
+  assert.deepEqual([s.total, s.count, s.value, s.shown[0].id], [29, 1, 200, "tablo-1"]);
+});
+
+test("tablo formu ve görseli doğrulanır", () => {
+  const ok = { title: " Ad ", artist: "R", year: "1900", rarity: "rare", value: "50", x: 10, y: "90", hidden: false, id: "x", image: "y" };
+  assert.deepEqual(catalog.cleanPainting(ok).value, { title: "Ad", artist: "R", year: 1900, rarity: "rare", value: 50, x: 10, y: 90, hidden: false });
+  for (const bad of [{ title: " " }, { year: "" }, { rarity: "toString" }, { value: 0 }, { value: 1.5 }, { x: 101 }]) {
+    assert.ok(catalog.cleanPainting({ ...ok, ...bad }).error, JSON.stringify(bad));
+  }
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]);
+  assert.ok(catalog.decodeJpeg(jpeg.toString("base64")));
+  assert.equal(catalog.decodeJpeg(Buffer.from("<svg onload=x>".repeat(20)).toString("base64")), null);
+  assert.equal(catalog.decodeJpeg({ $gt: "" }), null);
+  assert.equal(catalog.isPaintingId("a.b"), false);
 });
 
 test("YDT süresi 120 dakikadır", () => {

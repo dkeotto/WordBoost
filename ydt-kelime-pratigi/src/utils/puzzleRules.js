@@ -37,7 +37,7 @@ export function buildQuestion(words, asked = new Set(), random = Math.random) {
 }
 
 /** Misafir oyunu için tablo (koleksiyona işlenmez). */
-export function guestPainting(difficulty, random = Math.random) {
+export function guestPainting(difficulty, paintings = PAINTINGS, random = Math.random) {
   let roll = random() * 100;
   let rarity = "common";
   for (const [name, odds] of Object.entries(DIFFICULTIES[difficulty].odds)) {
@@ -45,25 +45,29 @@ export function guestPainting(difficulty, random = Math.random) {
     roll -= odds;
     if (roll < 0) break;
   }
-  const pool = PAINTINGS.filter((p) => p.rarity === rarity);
+  const open = paintings.filter((p) => !p.hidden);
+  const ofRarity = open.filter((p) => p.rarity === rarity);
+  const pool = ofRarity.length ? ofRarity : open;
   return pool[Math.floor(random() * pool.length)];
 }
 
 export const COLLECTOR_STEPS = [3, 10, 20, 30].map((n) => ({ need: n, badge: BADGES[`collector_${n}`] }));
 
-/** Koleksiyon özeti: kart sayısı, toplam değer, unvan ve sıradaki unvan. */
-export function collectionSummary(cards) {
-  const owned = PAINTINGS.filter((p) => cards?.[p.id]);
+/** Koleksiyon özeti. Oyundan kaldırılan tablo yalnızca kazanmış olana görünür. */
+export function collectionSummary(cards, paintings = PAINTINGS) {
+  const shown = paintings.filter((p) => !p.hidden || cards?.[p.id]).sort((a, b) => b.value - a.value);
+  const owned = shown.filter((p) => cards?.[p.id]);
   const count = owned.length;
   const reached = COLLECTOR_STEPS.filter((s) => count >= s.need);
   return {
     count,
-    total: PAINTINGS.length,
+    shown,
+    total: shown.length,
     value: owned.reduce((sum, p) => sum + p.value, 0),
     title: reached.at(-1)?.badge.name || null,
     next: COLLECTOR_STEPS.find((s) => count < s.need) || null,
     byRarity: Object.keys(RARITIES).map((id) => {
-      const all = PAINTINGS.filter((p) => p.rarity === id);
+      const all = shown.filter((p) => p.rarity === id);
       return { id, label: RARITIES[id].label, total: all.length, count: all.filter((p) => cards?.[p.id]).length };
     }),
   };

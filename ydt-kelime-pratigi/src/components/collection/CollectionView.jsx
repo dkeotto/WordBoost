@@ -3,12 +3,11 @@ import Icon from "../Icon";
 import { Chips, SecHeader } from "../sections/SecParts";
 import "../sections/sections.css";
 import PaintingCard from "./PaintingCard";
-import { PAINTINGS, RARITIES } from "../../constants/paintings";
+import { RARITIES } from "../../constants/paintings";
+import { usePaintings } from "../../utils/usePaintings";
 import { collectionSummary } from "../../utils/puzzleRules";
 import { apiUrl } from "../../utils/apiUrl";
 import { readResponseJson } from "../../utils/httpJson";
-
-const SORTED = [...PAINTINGS].sort((a, b) => b.value - a.value);
 
 /** Kullanıcının resim bulmacada kazandığı tablolar. */
 export default function CollectionView({ user, onPlay, onLogin }) {
@@ -16,6 +15,7 @@ export default function CollectionView({ user, onPlay, onLogin }) {
   const [rarity, setRarity] = useState("all");
   const [attempt, setAttempt] = useState(0);
   const token = user?.token;
+  const paintings = usePaintings();
 
   useEffect(() => {
     if (!token) return undefined;
@@ -30,8 +30,8 @@ export default function CollectionView({ user, onPlay, onLogin }) {
     return () => { live = false; };
   }, [token, attempt]);
 
-  const s = useMemo(() => collectionSummary(state.cards), [state.cards]);
-  const list = SORTED.filter((p) => rarity === "all" || p.rarity === rarity);
+  const s = useMemo(() => collectionSummary(state.cards, paintings), [state.cards, paintings]);
+  const list = s.shown.filter((p) => rarity === "all" || p.rarity === rarity);
 
   const header = (
     <SecHeader
@@ -81,7 +81,7 @@ export default function CollectionView({ user, onPlay, onLogin }) {
         </div>
         <div className="sec-progress"><span style={{ width: `${(s.count / s.total) * 100}%` }} /></div>
         <p className="art-note">
-          {s.next ? `${s.next.badge.name} unvanı için ${s.next.need - s.count} tablo kaldı.` : "Bütün tabloları topladın."}
+          {s.next ? `${s.next.badge.name} unvanı için ${s.next.need - s.count} tablo kaldı.` : "En yüksek unvana ulaştın."}
         </p>
       </section>
       <Chips

@@ -4,11 +4,15 @@ import { apiUrl } from '../utils/apiUrl';
 import Icon from './Icon';
 import { Chips, SecHeader } from './sections/SecParts';
 import PaintingCard from './collection/PaintingCard';
-import { paintingById, paintingUrl, RARITIES } from '../constants/paintings';
+import { paintingPosition, paintingUrl, RARITIES } from '../constants/paintings';
 import { DIFFICULTIES, PUZZLE_LEVELS, buildQuestion, guestPainting, nextOpenTiles, tileCount } from '../utils/puzzleRules';
+import { loadPaintings } from '../utils/usePaintings';
 import { readResponseJson } from '../utils/httpJson';
 import { isFavorite } from '../utils/favorites';
 import './sections/sections.css';
+
+/** Kelime listesinde anlamlar karışık yazılmış; harf boyu doğru şıkkı ele vermesin. */
+const capitalize = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 
 const ANSWER_PAUSE = 1500;
 const LAST_TILE_PAUSE = 1000;
@@ -78,7 +82,14 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
     let painting = null;
     try {
       // Girişli oyuncuda tabloyu sunucu seçer
-      painting = user?.token ? paintingById((await post('start')).painting) : guestPainting(difficulty);
+      if (user?.token) {
+        const { painting: id } = await post('start');
+        const find = (list) => list.find((p) => p.id === id);
+        // Sayfa açıkken eklenmiş bir tabloysa liste yenilenir
+        painting = find(await loadPaintings()) || find(await loadPaintings({ fresh: true }));
+      } else {
+        painting = guestPainting(difficulty, await loadPaintings());
+      }
     } catch { /* aşağıda bildirilir */ }
     if (run !== runRef.current) return;
     if (!painting) {
@@ -253,7 +264,7 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
               className="painting-image"
               onLoad={() => setImgLoaded(true)}
               onError={() => { setImgLoaded(true); setImgError(true); }}
-              style={{ objectPosition: currentPainting.pos }}
+              style={{ objectPosition: paintingPosition(currentPainting) }}
             />
           )}
           {!imgLoaded && (
@@ -307,7 +318,7 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
                 return (
                   <button key={opt.term} type="button" className={`sec-option${state}`} onClick={() => handleAnswer(opt)} disabled={!!feedback}>
                     <kbd>{'ABCD'[idx]}</kbd>
-                    <span>{opt.meaning}</span>
+                    <span>{capitalize(opt.meaning)}</span>
                   </button>
                 );
               })}
