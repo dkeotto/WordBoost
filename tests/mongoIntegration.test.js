@@ -5,6 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { getAdminJwtSecret } = require('../src/config');
 const m = require('../src/models');
 const { recordAssignmentProgress } = require('../src/lib/assignmentProgress');
 const { issueCode, checkCode, MAX_ATTEMPTS } = require('../src/lib/verificationCodes');
@@ -74,6 +77,42 @@ test('gerçek MongoDB', { skip: !isLocal && 'MONGO_TEST_URI yok' }, async (t) =>
     assert.ok(after.artCards[painting].at instanceof Date);
     assert.deepEqual([after.badges, after.puzzles?.easy], [['painter'], undefined]);
     assert.equal((await m.User.findById(_id)).artCards, undefined);
+  });
+
+  await t.test('yönetici tabloları: yetkisiz yazamaz; görsel yüklenir, sunulur ve geri alınır', async (t2) => {
+    const app = express();
+    app.use(express.json({ limit: '5mb' }));
+    app.use('/api', require('../src/routes/adminPaintings'));
+    app.use('/api/collection', require('../src/routes/collection'));
+    const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+    t2.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}/api`;
+    const token = jwt.sign({ typ: 'wb_admin', sub: 'panel' }, getAdminJwtSecret());
+    const put = (id, body, headers = { 'X-Admin-Token': token }) => fetch(`${base}/admin/paintings/${id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    const edits = async () => (await (await fetch(`${base}/collection/paintings`)).json()).edits;
+    const form = { title: 'Ad', artist: 'Ressam', year: 1900, rarity: 'rare', value: 50, x: 50, y: 10, hidden: false };
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(500, 7)]);
+
+    assert.ok([401, 403].includes((await put('mona-lisa', form, {})).status));
+    assert.equal((await put('uydurma', form)).status, 404);
+    assert.equal((await put('new', form)).status, 400);
+    assert.deepEqual(await edits(), []);
+
+    const added = (await (await put('new', { ...form, image: jpeg.toString('base64') })).json()).painting;
+    assert.match(added.id, /^tablo-/);
+    assert.equal((await put('mona-lisa', { ...form, image: jpeg.toString('base64') })).status, 200);
+    const list = await edits();
+    assert.equal(list.length, 2);
+    assert.ok(list.every((e) => e.imageVersion && !('image' in e)));
+    const img = await fetch(`${base}/collection/paintings/${added.id}/image`);
+    assert.equal(img.headers.get('content-type'), 'image/jpeg');
+    assert.deepEqual(Buffer.from(await img.arrayBuffer()), jpeg);
+
+    assert.equal((await put('mona-lisa', { ...form, image: null })).status, 200);
+    assert.equal((await fetch(`${base}/collection/paintings/mona-lisa/image`)).status, 404);
+    assert.equal((await edits()).find((e) => e.id === 'mona-lisa').imageVersion, undefined);
   });
 
   await t.test('zor kelimeler gerçek kayıtlardan bulunur', async () => {

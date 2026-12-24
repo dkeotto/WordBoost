@@ -262,6 +262,21 @@ const SystemErrorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+/** Yöneticinin koleksiyon tablolarında yaptığı değişiklikler ve eklediği tablolar. */
+const PaintingEditSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  title: String,
+  artist: String,
+  year: Number,
+  rarity: String,
+  value: Number,
+  x: Number,
+  y: Number,
+  hidden: Boolean,
+  image: { type: Buffer, select: false },
+  imageVersion: Number,
+});
+
 const User = mongoose.model("User", UserSchema);
 const Room = mongoose.model("Room", RoomSchema);
 const Subscription = mongoose.model("Subscription", SubscriptionSchema);
@@ -278,6 +293,7 @@ const Announcement = mongoose.model("Announcement", AnnouncementSchema);
 const CustomDeck = mongoose.model("CustomDeck", CustomDeckSchema);
 const ActivityLog = mongoose.model("ActivityLog", ActivityLogSchema);
 const SystemError = mongoose.model("SystemError", SystemErrorSchema);
+const PaintingEdit = mongoose.model("PaintingEdit", PaintingEditSchema);
 
 // BADGE CONSTANTS — src/constants/badges.js (UTF-8 onarımlı)
 const { BADGES } = require("../constants/badges");
@@ -308,6 +324,7 @@ module.exports = {
   CustomDeck,
   ActivityLog,
   SystemError,
+  PaintingEdit,
   BADGES,
   CHAT_MAX_STORED_MESSAGES,
   CHAT_CONTEXT_MESSAGES,

@@ -14,7 +14,7 @@ export const BADGES = {
   collector_3: { id: 'collector_3', icon: '🖼️', name: 'Koleksiyoner', desc: '3 farklı tabloyu koleksiyonuna kattın!' },
   collector_10: { id: 'collector_10', icon: '🏛️', name: 'Kıdemli Koleksiyoner', desc: '10 farklı tablo topladın!' },
   collector_20: { id: 'collector_20', icon: '💎', name: 'Usta Koleksiyoner', desc: '20 farklı tablo topladın!' },
-  collector_30: { id: 'collector_30', icon: '🏆', name: 'Efsane Koleksiyoner', desc: '30 tablonun tamamını topladın!' },
+  collector_30: { id: 'collector_30', icon: '🏆', name: 'Efsane Koleksiyoner', desc: '30 farklı tablo topladın!' },
 };
 
 /** Rozetlerin çizgi simgeleri (emoji yerine). */

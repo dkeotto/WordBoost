@@ -1073,3 +1073,101 @@ button.adm-kpi:hover {
 main:has(.admin-v2 .admin-modal-overlay) {
   z-index: 10000;
 }
+
+/* Bulmaca tabloları */
+.adm-paint-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.adm-paint-head h2 { margin: 0; font-size: 1.15rem; }
+.adm-paint-head p { margin: 4px 0 0; color: var(--wb-muted); font-size: 0.9rem; }
+
+.adm-paint {
+  position: relative;
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-lg);
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.adm-paint:hover .art-card { background: var(--wb-surface-2); }
+.adm-paint.is-hidden .art-card { opacity: 0.45; }
+
+.adm-paint-off {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.adm-paint-edit {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.adm-paint-image {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-paint-image label:not(.adm-btn) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--wb-muted);
+  font-size: 0.84rem;
+}
+
+.adm-paint-image input[type="range"] { width: 100%; accent-color: var(--wb-primary); }
+
+.adm-paint-preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--wb-surface-3);
+  color: var(--wb-muted);
+}
+
+.adm-paint-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+.adm-paint-file { position: relative; cursor: pointer; }
+.adm-paint-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.adm-paint-file:focus-within { outline: 2px solid var(--wb-primary); outline-offset: 2px; }
+
+.adm-paint-fields { align-content: start; margin-top: 0; }
+
+.adm-paint-fields select {
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #111;
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .adm-paint-edit { grid-template-columns: minmax(0, 1fr); }
+  .adm-paint-preview { width: min(240px, 100%); margin: 0 auto; }
+}

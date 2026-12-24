@@ -22,7 +22,7 @@ const COLLECTOR_STEPS = [
 const isDifficulty = (d) => typeof d === 'string' && Object.hasOwn(DIFFICULTIES, d);
 
 /** Önce nadirlik çekilir, sonra o nadirlikte henüz olmayan bir tablo (hepsi varsa herhangi biri). */
-function pickPainting(difficulty, owned = {}, random = Math.random) {
+function pickPainting(difficulty, owned = {}, random = Math.random, paintings = PAINTINGS) {
   let roll = random() * 100;
   let rarity = 'common';
   for (const [name, odds] of Object.entries(DIFFICULTIES[difficulty].odds)) {
@@ -30,16 +30,17 @@ function pickPainting(difficulty, owned = {}, random = Math.random) {
     roll -= odds;
     if (roll < 0) break;
   }
-  const pool = Object.keys(PAINTINGS).filter((id) => PAINTINGS[id] === rarity);
+  const ids = Object.keys(paintings);
+  const ofRarity = ids.filter((id) => paintings[id] === rarity);
+  const pool = ofRarity.length ? ofRarity : ids;
   const missing = pool.filter((id) => !owned?.[id]);
   const from = missing.length ? missing : pool;
   return from[Math.floor(random() * from.length)];
 }
 
 /** Bulmacayı başlatır. Yarım bırakılan bulmaca aynı tabloyla sürer; bırakıp yeniden nadir kart aranamaz. */
-async function startPuzzle(User, user, difficulty, now = new Date()) {
-  const pending = user.puzzles?.[difficulty]?.painting;
-  const painting = Object.hasOwn(PAINTINGS, pending || '') ? pending : pickPainting(difficulty, user.artCards);
+async function startPuzzle(User, user, difficulty, now = new Date(), paintings = PAINTINGS) {
+  const painting = user.puzzles?.[difficulty]?.painting || pickPainting(difficulty, user.artCards, Math.random, paintings);
   await User.updateOne({ _id: user._id }, { $set: { [`puzzles.${difficulty}`]: { painting, startedAt: now } } });
   return painting;
 }
@@ -52,7 +53,7 @@ function collectionBadges(cardCount, owned = []) {
 /** Bitirilen bulmacanın kartını bir kez ekler. @returns {null|object} başlatılmamış ya da çok hızlıysa null */
 async function finishPuzzle(User, user, difficulty, now = new Date()) {
   const game = user.puzzles?.[difficulty];
-  if (!game || !Object.hasOwn(PAINTINGS, game.painting)) return null;
+  if (!game) return null;
   if (now - new Date(game.startedAt) < DIFFICULTIES[difficulty].tiles * MIN_MS_PER_TILE) return null;
   const card = `artCards.${game.painting}`;
   const updated = await User.findOneAndUpdate(

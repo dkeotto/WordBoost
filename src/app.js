@@ -22,6 +22,7 @@ const profilesRouter = require('./routes/profiles');
 const classesRouter = require('./routes/classes');
 const aiRouter = require('./routes/ai');
 const adminRouter = require('./routes/admin');
+const adminPaintingsRouter = require('./routes/adminPaintings');
 const roomsRouter = require('./routes/rooms');
 const wordsRouter = require('./routes/words');
 
@@ -210,6 +211,7 @@ function createApp() {
   app.use('/api', wordsRouter);
   // --- Admin (ADMIN_SECRET + header X-Admin-Key) ---
   app.use('/api', adminRouter);
+  app.use('/api', adminPaintingsRouter);
   app.use('/api/billing', billingRouter);
   app.use('/api/collection', collectionRouter);
 

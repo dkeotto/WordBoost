@@ -1,4 +1,4 @@
-import { getBackendOrigin } from "./backendOrigin";
+import { getBackendOrigin } from "./backendOrigin.js";
 
 /**
  * API path’i tam URL’ye çevirir.

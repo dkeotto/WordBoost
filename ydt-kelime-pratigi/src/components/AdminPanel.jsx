@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Icon from "./Icon";
 import { apiUrl } from "../utils/apiUrl";
 import AdminOverview from "./admin/AdminOverview";
+import AdminPaintings from "./admin/AdminPaintings";
 import { aiLegLabel, aiRuntimeLabel } from "./admin/aiLabels";
 import "./AdminPanel.css";
 import "./admin/admin.css";
@@ -10,6 +11,7 @@ const ADMIN_TABS = [
   { id: "overview", label: "Genel bakış", short: "Özet", icon: "chart" },
   { id: "users", label: "Kullanıcılar", short: "Kullanıcı", icon: "users" },
   { id: "words", label: "Kelimeler", short: "Kelime", icon: "book" },
+  { id: "paintings", label: "Tablolar", short: "Tablo", icon: "palette" },
   { id: "classes", label: "Sınıflar", short: "Sınıf", icon: "school" },
   { id: "system", label: "Sistem ve AI", short: "Sistem", icon: "shield" },
 ];
@@ -851,6 +853,8 @@ export default function AdminPanel({ setCurrentView }) {
           goTab={setTab}
         />
       )}
+
+      {isAuthed && tab === "paintings" && <AdminPaintings token={token} />}
 
       {isAuthed && tab === "system" && (<>
       {isAuthed && summary && (

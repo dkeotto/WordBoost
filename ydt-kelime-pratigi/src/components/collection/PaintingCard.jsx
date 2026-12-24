@@ -1,5 +1,5 @@
 import Icon from "../Icon";
-import { RARITIES, paintingUrl } from "../../constants/paintings";
+import { RARITIES, paintingPosition, paintingUrl } from "../../constants/paintings";
 import "./collection.css";
 
 /** Koleksiyon kartı. copies 0 ise kart henüz kazanılmamıştır: adı ve görseli gizli kalır. */
@@ -13,7 +13,7 @@ export default function PaintingCard({ painting, copies = 1, large = false }) {
           <img
             src={paintingUrl(painting, large ? 960 : 500)}
             alt={`${painting.title}, ${painting.artist}`}
-            style={{ objectPosition: painting.pos }}
+            style={{ objectPosition: paintingPosition(painting) }}
             loading={large ? "eager" : "lazy"}
           />
         ) : (

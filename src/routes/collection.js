@@ -1,8 +1,9 @@
 const express = require('express');
-const { User } = require('../models');
+const { User, PaintingEdit } = require('../models');
 const { requireAuth } = require('../middleware/auth');
 const { answerLimiter } = require('../middleware/rateLimiters');
 const { isDifficulty, startPuzzle, finishPuzzle } = require('../lib/collection');
+const { openPaintings } = require('../lib/paintingCatalog');
 const { pushAdminError } = require('../state');
 
 const router = express.Router();
@@ -12,6 +13,30 @@ router.get('/', async (req, res) => {
   const user = await requireAuth(req, res, 'artCards');
   if (!user) return;
   res.json({ cards: user.artCards || {} });
+});
+
+/** Yöneticinin tablo değişiklikleri; hazır liste ön yüzde. */
+router.get('/paintings', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-cache');
+    res.json({ edits: await PaintingEdit.find().select('-_id -__v').lean() });
+  } catch (e) {
+    console.error('Paintings error:', e);
+    res.status(500).json({ error: 'Tablolar yüklenemedi' });
+  }
+});
+
+/** Yüklenen tablo görseli. Adreste sürüm olduğu için uzun süre önbellekte kalabilir. */
+router.get('/paintings/:id/image', async (req, res) => {
+  try {
+    const doc = await PaintingEdit.findOne({ id: String(req.params.id) }).select('+image');
+    if (!doc?.image) return res.status(404).json({ error: 'Görsel yok' });
+    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
+    res.send(doc.image);
+  } catch (e) {
+    console.error('Painting image error:', e);
+    res.status(500).json({ error: 'Görsel yüklenemedi' });
+  }
 });
 
 const puzzleStep = (path, run) => router.post(path, answerLimiter, async (req, res) => {
@@ -29,7 +54,7 @@ const puzzleStep = (path, run) => router.post(path, answerLimiter, async (req, r
 });
 
 puzzleStep('/start', async (user, difficulty, res) => {
-  res.json({ painting: await startPuzzle(User, user, difficulty) });
+  res.json({ painting: await startPuzzle(User, user, difficulty, new Date(), openPaintings(await PaintingEdit.find().lean())) });
 });
 
 puzzleStep('/finish', async (user, difficulty, res) => {
