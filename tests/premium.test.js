@@ -1,8 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { isPremiumUser, hasUnlimitedAiMode } = require("../src/lib/premium");
+const { isPremiumUser, isAdFreeUser, hasUnlimitedAiMode } = require("../src/lib/premium");
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
+
+test("reklamsız paket yalnızca reklamları kaldırır", () => {
+  const user = { entitlements: { adFree: true } };
+  assert.deepEqual([isAdFreeUser(user, NOW), isPremiumUser(user, NOW), hasUnlimitedAiMode(user, NOW)], [true, false, false]);
+  assert.equal(isAdFreeUser({ premiumUntil: "2026-06-01T00:00:00Z" }, NOW), true);
+  assert.equal(isAdFreeUser({ entitlements: { aiPlus: true } }, NOW), false);
+});
 
 test("isPremiumUser: ileri tarih premium", () => {
   assert.equal(isPremiumUser({ premiumUntil: "2026-06-01T00:00:00Z" }, NOW), true);

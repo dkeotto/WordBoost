@@ -89,7 +89,7 @@ export function PrivacyLegalBody() {
       <section className="legal-section">
         <h2>3. Reklamlar, ziyaret istatistikleri ve çerezler</h2>
         <p>
-          Sitede Google AdSense reklamları gösterilebilir. Premium üyelere reklam gösterilmez.
+          Sitede Google AdSense reklamları gösterilebilir. Premium üyelere ve reklamsız paketi olanlara reklam gösterilmez.
         </p>
         <ul>
           <li>

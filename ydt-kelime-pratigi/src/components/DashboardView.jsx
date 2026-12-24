@@ -3,7 +3,7 @@ import AdSlot from "./AdSlot";
 import Icon from "./Icon";
 import { getConsentStatus, openConsentDialog } from "../utils/consentStorage";
 import { dashboardStats } from "../utils/dashboardStats";
-import { isUserPremium } from "../utils/premiumDisplay";
+import { isUserAdFree } from "../utils/premiumDisplay";
 import { DAILY_GOAL_KEY, readDailyGoal } from "./home/homeData";
 import { ActivityCard, DailyChart, HabitsCard, KpiRow, LevelsCard, ModulesCard, RecordsCard, WordsCard } from "./dashboard/DashParts";
 import "./dashboard/dashboard.css";
@@ -37,7 +37,7 @@ const DashboardView = ({ words = [], practiceHistory = [], wrongWords = [], modu
     try { localStorage.setItem(DAILY_GOAL_KEY, String(v)); } catch { /* depolama kapalı */ }
   };
 
-  const isPremium = isUserPremium(user);
+  const isPremium = isUserAdFree(user); // yalnızca reklamlar için
   const slotSide = import.meta.env.VITE_ADSENSE_SLOT_DASHBOARD_SIDEBAR;
   const slotInline = import.meta.env.VITE_ADSENSE_SLOT_DASHBOARD_INLINE;
   const adsOk = Boolean(import.meta.env.VITE_ADSENSE_CLIENT && slotSide && slotInline);

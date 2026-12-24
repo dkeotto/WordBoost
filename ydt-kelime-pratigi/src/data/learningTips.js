@@ -15,7 +15,7 @@ export const LEARNING_TIPS = [
   { kind: "tactic", title: "Boşluğun iki yanına bak", body: "Kelime sorusunda önce boşluktan hemen önceki ve sonraki kelimeye bak. Ardından gelen edat (to, on, with, from) çoğu zaman şıkların yarısını eler." },
   { kind: "tactic", title: "Bağlaçta yön bul", body: "Bağlaç sorusunda iki cümle aynı yöne mi (and, moreover, therefore) yoksa zıt yöne mi (however, although, whereas) gidiyor? Önce yönü, sonra kelimeyi seç." },
   { kind: "tactic", title: "'not' ve 'except' avı", body: "Paragraf sorusunda 'NOT', 'EXCEPT', 'least' gibi kelimeleri yuvarlak içine al. Bu tuzaklar dikkatsizlikten en çok puan kaybettiren sorulardır." },
-  { kind: "tactic", title: "Zamanı akıllı kullan", body: "YDT'de 80 soru için 180 dakikan var; soru başına ortalama 2 dakikadan biraz fazla. Takıldığın soruyu işaretle, geç ve sona bırak." },
+  { kind: "tactic", title: "Zamanı akıllı kullan", body: "YDT'de 80 soru için 120 dakikan var; soru başına ortalama 1,5 dakika. Takıldığın soruyu işaretle, geç ve sona bırak." },
   { kind: "tactic", title: "Eş anlamlı zincir kur", body: "Yeni bir kelime öğrendiğinde iki eş anlamlısını yanına yaz: mitigate → alleviate, ease. Sınav sık sık doğru cevabı eş anlamlısıyla verir." },
   { kind: "tactic", title: "Akademik kelimeye öncelik ver", body: "YDT metinleri bilim, sağlık, tarih ve ekonomi ağırlıklıdır. 'assess, significant, emerge' gibi akademik kelimeler günlük konuşma kelimelerinden çok daha sık çıkar." },
   { kind: "tactic", title: "Tekrarın sırrı aralık", body: "Bir kelimeyi aynı gün beş kez tekrar etmek yerine 1, 3 ve 7 gün arayla tekrar et. Aralıklı tekrar unutmayı ciddi biçimde yavaşlatır." },

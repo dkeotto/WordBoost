@@ -4,7 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const { verifyPaddleWebhookSignature } = require('../lib/paddleSignature');
 const { parseBillingPlansFromEnv, findPlan } = require('../lib/billingPlans');
 const { paddleRequest } = require('../lib/paddleApi');
-const { isPremiumUser } = require('../lib/premium');
+const { isPremiumUser, isAdFreeUser } = require('../lib/premium');
 const { pushAdminError } = require('../state');
 const { parsePaddleEvent } = require('../lib/paddleEvents');
 
@@ -51,10 +51,11 @@ router.post('/paddle/webhook', express.raw({ type: '*/*', limit: '2mb' }), async
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    // Tek seferlik AI+ (subscription yok): transaction.* tamamlanınca entitlements.aiPlus
+    // Tek seferlik paketler (subscription yok): transaction.* tamamlanınca yalnızca o paketin hakkı açılır
+    const oneOffDefaults = { aiPlus: { aiPlus: true }, adFree: { adFree: true } };
     const stLower = String(data?.status || "").toLowerCase();
     const txnOk =
-      tier === "aiPlus" &&
+      Object.hasOwn(oneOffDefaults, tier) &&
       /transaction\.(completed|paid|billed|created)/i.test(String(eventType || "")) &&
       (!stLower || ["completed", "paid", "billed", "ready"].includes(stLower));
     if (txnOk) {
@@ -64,11 +65,14 @@ router.post('/paddle/webhook', express.raw({ type: '*/*', limit: '2mb' }), async
         return findPlan(parsed.plans, tier);
       })();
       const ent =
-        planCfg?.entitlements && typeof planCfg.entitlements === "object" ? planCfg.entitlements : { aiPlus: true };
+        planCfg?.entitlements && typeof planCfg.entitlements === "object" ? planCfg.entitlements : oneOffDefaults[tier];
       user.entitlements = { ...(user.entitlements || {}), ...ent };
       await user.save();
       return res.json({ ok: true });
     }
+
+    // Reklamsız paket hiçbir olayda premium süresi açmaz
+    if (tier === "adFree") return res.json({ ok: true });
 
     if (!subscriptionId) {
       pushAdminError("Paddle webhook missing subscriptionId", { path: "billing/paddle/webhook", eventType });
@@ -140,7 +144,8 @@ router.get('/status', async (req, res) => {
       ok: true,
       premiumUntil: user.premiumUntil || null,
       isPremium: isPremiumUser(user),
-      hasAiPlus: Boolean(user.entitlements?.aiPlus)
+      hasAiPlus: Boolean(user.entitlements?.aiPlus),
+      isAdFree: isAdFreeUser(user)
     });
   } catch (e) {
     res.status(401).json({ error: "Auth error" });

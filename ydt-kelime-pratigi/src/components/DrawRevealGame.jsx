@@ -1,153 +1,143 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { apiUrl } from '../utils/apiUrl';
 import Icon from './Icon';
-import { SecHeader } from './sections/SecParts';
+import { Chips, SecHeader } from './sections/SecParts';
+import PaintingCard from './collection/PaintingCard';
+import { paintingById, paintingUrl, RARITIES } from '../constants/paintings';
+import { DIFFICULTIES, PUZZLE_LEVELS, buildQuestion, guestPainting, nextOpenTiles, tileCount } from '../utils/puzzleRules';
+import { readResponseJson } from '../utils/httpJson';
 import { isFavorite } from '../utils/favorites';
 import './sections/sections.css';
 
-// 400px thumbnails — hızlı yükleme, yeterli kalite
-const FAMOUS_PAINTINGS = [
-  { id: 1, title: "Mona Lisa", artist: "Leonardo da Vinci", url: "https://images.unsplash.com/photo-1544731612-de7f96afe55f?q=80&w=600&auto=format&fit=crop" },
-  { id: 2, title: "Starry Night", artist: "Vincent van Gogh", url: "https://images.unsplash.com/photo-1541963463532-d68292c34b19?q=80&w=600&auto=format&fit=crop" },
-  { id: 3, title: "Girl with a Pearl Earring", artist: "Johannes Vermeer", url: "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?q=80&w=600&auto=format&fit=crop" },
-  { id: 4, title: "The Scream", artist: "Edvard Munch", url: "https://images.unsplash.com/photo-1582531393041-37059c9966ca?q=80&w=600&auto=format&fit=crop" },
-  { id: 5, title: "The Kiss", artist: "Gustav Klimt", url: "https://images.unsplash.com/photo-1576016770956-debb63d910af?q=80&w=600&auto=format&fit=crop" },
-  { id: 6, title: "American Gothic", artist: "Grant Wood", url: "https://images.unsplash.com/photo-1577083552431-6e5fd01aa342?q=80&w=600&auto=format&fit=crop" },
-  { id: 7, title: "The Great Wave", artist: "Hokusai", url: "https://images.unsplash.com/photo-1580136608079-72029d0de130?q=80&w=600&auto=format&fit=crop" },
-  { id: 8, title: "Persistence of Memory", artist: "Salvador Dalí", url: "https://images.unsplash.com/photo-1543857778-c4a1a3e0b2eb?q=80&w=600&auto=format&fit=crop" },
-  { id: 9, title: "Sunflowers", artist: "Vincent van Gogh", url: "https://images.unsplash.com/photo-1594122230689-45899d9e6f69?q=80&w=600&auto=format&fit=crop" },
-  { id: 10, title: "Cafe Terrace at Night", artist: "Vincent van Gogh", url: "https://images.unsplash.com/photo-1578301978018-3005759f48f7?q=80&w=600&auto=format&fit=crop" },
-  { id: 11, title: "Impression, Sunrise", artist: "Claude Monet", url: "https://images.unsplash.com/photo-1554188248-986adbb73be4?q=80&w=600&auto=format&fit=crop" },
-  { id: 12, title: "A Sunday Afternoon", artist: "Georges Seurat", url: "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=600&auto=format&fit=crop" },
-  { id: 13, title: "The School of Athens", artist: "Raphael", url: "https://images.unsplash.com/photo-1584727638096-042c4530faee?q=80&w=600&auto=format&fit=crop" },
-  { id: 14, title: "The Wanderer", artist: "Caspar David Friedrich", url: "https://images.unsplash.com/photo-1605721911519-3dfeb3be25e7?q=80&w=600&auto=format&fit=crop" },
-  { id: 15, title: "Napoleon Crossing the Alps", artist: "Jacques-Louis David", url: "https://images.unsplash.com/photo-1576016770176-7876378e9067?q=80&w=600&auto=format&fit=crop" },
-  { id: 16, title: "Flaming June", artist: "Frederic Leighton", url: "https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?q=80&w=600&auto=format&fit=crop" },
-  { id: 17, title: "Arrangement in Grey and Black", artist: "James McNeill Whistler", url: "https://images.unsplash.com/photo-1579762715118-a6f1d4b934f1?q=80&w=600&auto=format&fit=crop" },
-  { id: 18, title: "The Swing", artist: "Jean-Honoré Fragonard", url: "https://images.unsplash.com/photo-1582201942988-13e60e4556ee?q=80&w=600&auto=format&fit=crop" },
-  { id: 19, title: "Las Meninas", artist: "Diego Velázquez", url: "https://images.unsplash.com/photo-1533158326339-7f3cf2404354?q=80&w=600&auto=format&fit=crop" },
-  { id: 20, title: "Liberty Leading the People", artist: "Eugène Delacroix", url: "https://images.unsplash.com/photo-1549490349-8643362247b5?q=80&w=600&auto=format&fit=crop" }
-];
+const ANSWER_PAUSE = 1500;
+const LAST_TILE_PAUSE = 1000;
 
-// Tüm resimleri browser cache'ine preload eden singleton (component dışında — sadece 1 kez)
-const preloadCache = new Map(); // url → 'loading' | 'done' | 'error'
-
-function preloadAll() {
-  FAMOUS_PAINTINGS.forEach(p => {
-    if (preloadCache.has(p.url)) return;
-    preloadCache.set(p.url, 'loading');
-    const img = new window.Image();
-    img.onload = () => preloadCache.set(p.url, 'done');
-    img.onerror = () => preloadCache.set(p.url, 'error');
-    img.src = p.url;
-  });
-}
-
-// Sayfanın en başında preload'u hemen başlat
-preloadAll();
-
-const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [], toggleFavorite, playSound }) => {
+const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [], toggleFavorite, playSound, onReward, onOpenCollection, onLogin }) => {
+  const [difficulty, setDifficulty] = useState('easy');
+  const [level, setLevel] = useState('ALL');
   const [currentPainting, setCurrentPainting] = useState(null);
-  const [lastPaintingId, setLastPaintingId] = useState(null);
-  const [revealedTiles, setRevealedTiles] = useState([]);
-  const [currentQuestion, setCurrentQuestion] = useState(null);
-  const [options, setOptions] = useState([]);
+  const [openTiles, setOpenTiles] = useState(0);
+  const [question, setQuestion] = useState(null);
   const [gameState, setGameState] = useState('menu');
   const [feedback, setFeedback] = useState(null);
   const [score, setScore] = useState(0);
-  // imgLoaded: cache'de varsa hemen true
+  const [answered, setAnswered] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
+  /** null | 'guest' | 'saving' | 'error' | { copies } */
+  const [reward, setReward] = useState(null);
+  const [startError, setStartError] = useState('');
+  const askedRef = useRef(new Set());
+  const timerRef = useRef(null);
+  const runRef = useRef(0);
 
-  const gridSize = 3;
-  const totalTiles = gridSize * gridSize;
-  const getFallback = (id) => `https://picsum.photos/seed/art${id}/600/600`;
+  useEffect(() => () => { clearTimeout(timerRef.current); runRef.current += 1; }, []);
 
-  const generateNextQuestion = useCallback(() => {
-    if (words.length < 4) return;
-    const randomIndex = Math.floor(Math.random() * words.length);
-    const correctWord = words[randomIndex];
-    let otherOptions = [];
-    const pool = [...words];
-    pool.splice(randomIndex, 1);
-    while (otherOptions.length < 3 && pool.length > 0) {
-      const idx = Math.floor(Math.random() * pool.length);
-      otherOptions.push(pool.splice(idx, 1)[0]);
+  const mode = DIFFICULTIES[difficulty];
+  const totalTiles = tileCount(difficulty);
+  // Kelime seviyesi yalnızca kolay modda seçilir; diğerlerinde bütün seviyeler sorulur.
+  const pool = useMemo(
+    () => (difficulty === 'easy' && level !== 'ALL' ? words.filter((w) => w.level === level) : words),
+    [words, difficulty, level]
+  );
+  const currentQuestion = question?.word || null;
+  const options = question?.options || [];
+
+  const post = async (step) => {
+    const res = await fetch(apiUrl(`/api/collection/${step}`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: user.token },
+      body: JSON.stringify({ difficulty }),
+    });
+    const data = await readResponseJson(res);
+    if (!res.ok) throw new Error(data?.error || 'Bağlantı hatası');
+    return data;
+  };
+
+  const askNext = () => {
+    const q = buildQuestion(pool, askedRef.current);
+    askedRef.current.add(q.word.term);
+    setQuestion(q);
+  };
+
+  const backToMenu = () => {
+    clearTimeout(timerRef.current);
+    runRef.current += 1;
+    setFeedback(null);
+    setGameState('menu');
+  };
+
+  const startNewGame = async () => {
+    if (gameState === 'starting') return;
+    clearTimeout(timerRef.current);
+    runRef.current += 1;
+    const run = runRef.current;
+    setStartError('');
+    setGameState('starting');
+    let painting = null;
+    try {
+      // Girişli oyuncuda tabloyu sunucu seçer
+      painting = user?.token ? paintingById((await post('start')).painting) : guestPainting(difficulty);
+    } catch { /* aşağıda bildirilir */ }
+    if (run !== runRef.current) return;
+    if (!painting) {
+      setStartError('Bulmaca başlatılamadı. Bağlantını kontrol edip tekrar dene.');
+      setGameState('menu');
+      return;
     }
-    const allOptions = [correctWord, ...otherOptions].sort(() => Math.random() - 0.5);
-    setCurrentQuestion(correctWord);
-    setOptions(allOptions);
-  }, [words]);
-
-  const startNewGame = useCallback(() => {
-    let available = FAMOUS_PAINTINGS;
-    if (lastPaintingId && available.length > 1) {
-      available = available.filter(p => p.id !== lastPaintingId);
-    }
-    const painting = available[Math.floor(Math.random() * available.length)];
-
-    // Cache'te varsa zaten yüklü → anında göster
-    const alreadyCached = preloadCache.get(painting.url) === 'done';
-    setImgLoaded(alreadyCached);
+    setImgLoaded(false);
     setImgError(false);
-
     setCurrentPainting(painting);
-    setLastPaintingId(painting.id);
-    setRevealedTiles([]);
+    setOpenTiles(0);
     setScore(0);
+    setAnswered(0);
+    setFeedback(null);
+    setReward(null);
+    askedRef.current = new Set();
+    askNext();
     setGameState('playing');
-    generateNextQuestion();
-  }, [words, lastPaintingId, generateNextQuestion]);
+  };
+
+  const saveReward = async () => {
+    if (!user?.token) { setReward('guest'); return; }
+    const run = runRef.current;
+    setReward('saving');
+    try {
+      const data = await post('finish');
+      if (run === runRef.current) setReward({ copies: data.copies });
+      onReward?.(data);
+    } catch {
+      if (run === runRef.current) setReward('error');
+    }
+  };
 
   const handleAnswer = (selectedWord) => {
     if (gameState !== 'playing' || feedback) return;
     const isCorrect = selectedWord.term === currentQuestion.term;
+    const next = nextOpenTiles(openTiles, isCorrect, difficulty);
+    const closed = openTiles - next;
+    playSound?.(isCorrect ? 'correct' : 'wrong');
+    setAnswered((n) => n + 1);
+    setOpenTiles(next);
+    if (isCorrect) setScore((n) => n + 10);
+    setFeedback({
+      type: isCorrect ? 'correct' : 'wrong',
+      picked: selectedWord.term,
+      message: isCorrect
+        ? 'Doğru. Bir parça daha açıldı.'
+        : `Doğrusu: ${currentQuestion.meaning}.${closed > 0 ? ` ${closed} parça kapandı.` : ''}`,
+    });
+    onUpdateStats?.(isCorrect, currentQuestion.term);
 
-    if (isCorrect) {
-      if (playSound) playSound('correct');
-      setFeedback({ type: 'correct', message: 'Doğru. Bir parça daha açıldı.', picked: selectedWord.term });
-      setScore(prev => prev + 10);
-      const newRevealed = [...revealedTiles, revealedTiles.length];
-      setRevealedTiles(newRevealed);
-      if (newRevealed.length === totalTiles) {
-        setTimeout(() => {
-          setGameState('finished');
-          confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: ['#FF9F1C', '#FFB300', '#FFFFFF']
-          });
-          awardPainterBadge();
-        }, 1000);
-      }
-    } else {
-      if (playSound) playSound('wrong');
-      setFeedback({ type: 'wrong', message: `Doğrusu: ${currentQuestion.meaning}`, picked: selectedWord.term });
-    }
-
-    if (onUpdateStats) onUpdateStats(isCorrect, currentQuestion.term);
-
-    setTimeout(() => {
+    const finished = next === totalTiles;
+    timerRef.current = setTimeout(() => {
       setFeedback(null);
-      if (revealedTiles.length + (isCorrect ? 1 : 0) < totalTiles) {
-        generateNextQuestion();
-      }
-    }, 1500);
-  };
-
-  const awardPainterBadge = async () => {
-    if (!user?.token) return;
-    try {
-      await fetch(apiUrl('/api/profile/badge'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': user.token },
-        body: JSON.stringify({ badgeId: 'painter' })
-      });
-    } catch (err) {
-      console.error('Badge award error:', err);
-    }
+      if (!finished) { askNext(); return; }
+      setGameState('finished');
+      confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ['#FF9F1C', '#FFB300', '#FFFFFF'] });
+      saveReward();
+    }, finished ? LAST_TILE_PAUSE : ANSWER_PAUSE);
   };
 
   const progressBar = (done) => (
@@ -155,10 +145,11 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
   );
   const topBar = (done) => (
     <div className="sec-quiz-top sec-quiz-top--wide">
-      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={() => setGameState('menu')}>
+      <button type="button" className="sec-btn sec-btn--ghost sec-btn--small" onClick={backToMenu}>
         <Icon name="close" size={15} /> Bırak
       </button>
       <div className="sec-game-stats">
+        <span>{mode.label}</span>
         <span><Icon name="star" size={15} /> {score}</span>
         <span><Icon name="grid" size={15} /> {done}/{totalTiles}</span>
       </div>
@@ -166,18 +157,49 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
   );
 
   // ── BAŞLANGIÇ ─────────────────────────────────────────────────────────────
-  if (gameState === 'menu') {
+  if (gameState === 'menu' || gameState === 'starting') {
     return (
       <div className="sec-page sec-page--narrow">
-        <SecHeader eyebrow="Oyun" icon="palette" title="Resim bulmaca" sub="Her doğru cevap gizli tablonun bir parçasını açar. Dokuz parçayı aç, tabloyu ve ressamını keşfet." />
+        <SecHeader
+          eyebrow="Oyun"
+          icon="palette"
+          title="Resim bulmaca"
+          sub="Her doğru cevap gizli tablonun bir parçasını açar. Tabloyu tamamla, koleksiyonuna kat."
+          actions={onOpenCollection ? (
+            <button type="button" className="sec-btn sec-btn--ghost" onClick={onOpenCollection}><Icon name="layers" size={16} /> Koleksiyonum</button>
+          ) : null}
+        />
         <section className="sec-card sec-setup">
-          <ul className="sec-facts">
-            <li><Icon name="grid" size={15} /> 9 parça, her doğru cevap 1 parça</li>
-            <li><Icon name="star" size={15} /> Doğru cevap başına 10 puan</li>
-            <li><Icon name="trophy" size={15} /> Tabloyu tamamlayana Ressam rozeti</li>
-          </ul>
-          <button type="button" className="sec-btn sec-btn--primary sec-btn--block sec-btn--lg" onClick={startNewGame} disabled={words.length < 4}>
-            <Icon name="play" size={18} /> Oyunu başlat
+          <div>
+            <p className="art-field-label" id="dr-mode">Zorluk</p>
+            <div className="art-modes" role="group" aria-labelledby="dr-mode">
+              {Object.entries(DIFFICULTIES).map(([id, d]) => (
+                <button key={id} type="button" className={`art-mode${difficulty === id ? ' is-on' : ''}`} aria-pressed={difficulty === id} onClick={() => setDifficulty(id)}>
+                  <strong>{d.label}</strong>
+                  <span>{tileCount(id)} parça, en az {tileCount(id)} soru</span>
+                  <span>Yanlışta {d.penalty} parça kapanır</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {difficulty === 'easy' ? (
+            <div>
+              <p className="art-field-label">Kelime seviyesi</p>
+              <Chips label="Kelime seviyesi" value={level} onChange={setLevel} options={PUZZLE_LEVELS.map((v) => ({ value: v, label: v === 'ALL' ? 'Tümü' : v }))} />
+            </div>
+          ) : null}
+          <div>
+            <p className="art-field-label">Bu modda çıkma şansı</p>
+            <div className="art-odds">
+              {Object.entries(mode.odds).map(([id, pct]) => <span key={id} className={`is-${id}`}>{RARITIES[id].label} %{pct}</span>)}
+            </div>
+          </div>
+          {!user?.token ? (
+            <p className="art-note">Giriş yapmadan oynayabilirsin ama kazandığın tablo koleksiyonuna kaydedilmez.</p>
+          ) : null}
+          {startError ? <div className="sec-verdict is-bad" role="alert"><span>{startError}</span></div> : null}
+          <button type="button" className="sec-btn sec-btn--primary sec-btn--block sec-btn--lg" onClick={startNewGame} disabled={pool.length < 4 || gameState === 'starting'}>
+            <Icon name="play" size={18} /> {gameState === 'starting' ? 'Hazırlanıyor…' : 'Oyunu başlat'}
           </button>
         </section>
       </div>
@@ -191,23 +213,24 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
         {topBar(totalTiles)}
         {progressBar(totalTiles)}
         <section className="sec-card sec-result">
-          <div className="dr-finished-image">
-            <img
-              src={imgError ? getFallback(currentPainting?.id || 1) : currentPainting.url}
-              alt={`${currentPainting.title}, ${currentPainting.artist}`}
-              onLoad={() => setImgLoaded(true)}
-              onError={() => { setImgLoaded(true); setImgError(true); }}
-            />
-          </div>
-          <h2>{currentPainting.title}</h2>
-          <p className="sec-muted">{currentPainting.artist}</p>
+          <PaintingCard painting={currentPainting} copies={reward?.copies || 1} large />
+          <p className="art-note" role="status">
+            {reward === 'guest' ? 'Bu tabloyu saklamak için giriş yap; sonraki bulmacalardan kazandıkların kaydedilir.' : null}
+            {reward === 'saving' ? 'Koleksiyonuna ekleniyor…' : null}
+            {reward === 'error' ? 'Tablo koleksiyonuna eklenemedi.' : null}
+            {reward?.copies === 1 ? 'Yeni tablo! Koleksiyonuna eklendi.' : null}
+            {reward?.copies > 1 ? `Bu tablo sende vardı; artık ${reward.copies} tane.` : null}
+          </p>
           <dl className="sec-stats">
             <div><dt>Puan</dt><dd className="is-brand">{score}</dd></div>
-            <div><dt>Açılan</dt><dd>{totalTiles}/{totalTiles}</dd></div>
+            <div><dt>Soru</dt><dd>{answered}</dd></div>
           </dl>
           <div className="sec-actions">
-            <button type="button" className="sec-btn sec-btn--primary" onClick={startNewGame}><Icon name="repeat" size={16} /> Yeni tablo</button>
-            <button type="button" className="sec-btn sec-btn--ghost" onClick={() => setGameState('menu')}>Kapat</button>
+            {reward === 'error' ? <button type="button" className="sec-btn sec-btn--primary" onClick={saveReward}>Tekrar kaydet</button> : null}
+            {reward === 'guest' && onLogin ? <button type="button" className="sec-btn" onClick={onLogin}><Icon name="login" size={16} /> Giriş yap</button> : null}
+            <button type="button" className={`sec-btn${reward === 'error' ? '' : ' sec-btn--primary'}`} onClick={startNewGame} disabled={reward === 'saving'}><Icon name="repeat" size={16} /> Yeni tablo</button>
+            {onOpenCollection && user?.token ? <button type="button" className="sec-btn" onClick={onOpenCollection}><Icon name="layers" size={16} /> Koleksiyonum</button> : null}
+            <button type="button" className="sec-btn sec-btn--ghost" onClick={backToMenu}>Zorluğu değiştir</button>
           </div>
         </section>
       </div>
@@ -218,19 +241,19 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
   const isFav = currentQuestion ? isFavorite(favorites, currentQuestion) : false;
   return (
     <div className="sec-page sec-page--mid draw-reveal-game">
-      {topBar(revealedTiles.length)}
-      {progressBar(revealedTiles.length)}
+      {topBar(openTiles)}
+      {progressBar(openTiles)}
 
       <div className="dr-layout">
-        <div className="painting-canvas dr-canvas" style={{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }}>
-          {currentPainting && (
+        <div className={`painting-canvas dr-canvas is-${mode.grid}`} style={{ gridTemplateColumns: `repeat(${mode.grid}, 1fr)` }}>
+          {currentPainting && !imgError && (
             <img
-              src={imgError ? getFallback(currentPainting?.id || 1) : currentPainting.url}
+              src={paintingUrl(currentPainting)}
               alt=""
               className="painting-image"
               onLoad={() => setImgLoaded(true)}
               onError={() => { setImgLoaded(true); setImgError(true); }}
-              crossOrigin="anonymous"
+              style={{ objectPosition: currentPainting.pos }}
             />
           )}
           {!imgLoaded && (
@@ -239,9 +262,10 @@ const DrawRevealGame = ({ words, user, onUpdateStats, speakWord, favorites = [],
               <span>Tablo yükleniyor…</span>
             </div>
           )}
+          {imgError && <div className="painting-loading"><span>Görsel açılamadı, bulmaca sürüyor</span></div>}
           {Array.from({ length: totalTiles }).map((_, idx) => (
-            <div key={idx} className={`painting-tile ${revealedTiles.includes(idx) ? 'revealed' : ''}`}>
-              {!revealedTiles.includes(idx) && <div className="tile-placeholder">{idx + 1}</div>}
+            <div key={idx} className={`painting-tile ${idx < openTiles ? 'revealed' : ''}`}>
+              {!idx < openTiles && <div className="tile-placeholder">{idx + 1}</div>}
             </div>
           ))}
         </div>

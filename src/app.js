@@ -16,6 +16,7 @@ const { apiLimiter } = require('./middleware/rateLimiters');
 
 const miscRouter = require('./routes/misc');
 const billingRouter = require('./routes/billing');
+const collectionRouter = require('./routes/collection');
 const authRouter = require('./routes/auth');
 const profilesRouter = require('./routes/profiles');
 const classesRouter = require('./routes/classes');
@@ -210,6 +211,7 @@ function createApp() {
   // --- Admin (ADMIN_SECRET + header X-Admin-Key) ---
   app.use('/api', adminRouter);
   app.use('/api/billing', billingRouter);
+  app.use('/api/collection', collectionRouter);
 
   // --- Classroom ---
   app.use('/api', classesRouter);

@@ -1,5 +1,5 @@
 /** Paddle / manuel modda kartlarda gösterilecek Türkçe özet (API alanı boşsa doldurur). */
-export const TIER_ORDER = ["premium", "aiPlus", "classroom"];
+export const TIER_ORDER = ["adFree", "aiPlus", "premium", "classroom"];
 
 /** Sunucu / env’de fiyat metni yoksa kartlarda yine de bir satır gösterilir. */
 export const GENERIC_PLAN_PRICE_HINT =
@@ -20,6 +20,12 @@ export const PLAN_FALLBACK_TR = {
       "İlerleme takibi",
       "Reklamsız deneyim",
     ],
+  },
+  adFree: {
+    label: "Reklamsız",
+    description: "WordBoost'u reklam görmeden kullan. Yalnızca reklamları kaldırır; Premium ve yapay zekâ özellikleri dahil değildir.",
+    displayPrice: "₺9.99",
+    features: ["Hiçbir sayfada reklam yok", "Diğer özellikler ücretsiz hesaptaki gibi"],
   },
   aiPlus: {
     label: "WordBoost AI+",
@@ -44,6 +50,8 @@ export function canonicalTierForFallback(tier) {
   const n = k.toLowerCase().replace(/[\s_-]/g, "");
   const aliases = {
     aiplus: "aiPlus",
+    adfree: "adFree",
+    reklamsiz: "adFree",
     premium: "premium",
     pro: "premium",
     classroom: "classroom",

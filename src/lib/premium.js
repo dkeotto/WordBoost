@@ -17,5 +17,10 @@ function hasUnlimitedAiMode(user, nowMs = Date.now()) {
   }
 }
 
-module.exports = { isPremiumUser, hasUnlimitedAiMode };
+/** Reklam gösterilmez: Premium ya da yalnızca reklamsız paket. Başka bir premium hakkı vermez. */
+function isAdFreeUser(user, nowMs = Date.now()) {
+  return isPremiumUser(user, nowMs) || user?.entitlements?.adFree === true;
+}
+
+module.exports = { isPremiumUser, isAdFreeUser, hasUnlimitedAiMode };
 

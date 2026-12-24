@@ -70,6 +70,11 @@ const UserSchema = new mongoose.Schema({
     updatedAt: { type: Date, default: null },
   },
 
+  /** Resim bulmaca koleksiyonu: tablo kimliği → { n: kaç kez, at: ilk kazanma }. */
+  artCards: { type: Object, select: false },
+  /** Süren bulmacalar: zorluk → { painting, startedAt }. */
+  puzzles: { type: Object, select: false },
+
   wrongWords: { type: Array, default: [] },
   favorites: { type: Object, default: {} },
   moduleStats: { type: Object, default: {} },

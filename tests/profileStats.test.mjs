@@ -15,7 +15,7 @@ test('profil özeti: sayılar, başarı oranı ve katılım tarihi', () => {
   assert.strictEqual(s.joinedLabel, 'Mart 2026');
   assert.deepStrictEqual(s.earned.map((b) => b.id), ['newbie', 'streak_3', 'bilinmeyen_rozet']);
   assert.ok(!s.locked.some((b) => s.earned.some((e) => e.id === b.id)));
-  assert.strictEqual(s.earned.length + s.locked.length, 12); // 11 tanımlı + 1 bilinmeyen
+  assert.strictEqual(s.earned.length + s.locked.length, 16); // 15 tanımlı + 1 bilinmeyen
 });
 
 test('sıradaki hedefler: kelime ve seri', () => {

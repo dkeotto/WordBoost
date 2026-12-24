@@ -80,6 +80,7 @@ export default function AdminPanel({ setCurrentView }) {
     badgesText: "",
     premiumUntilLocal: "",
     aiPlus: false,
+    adFree: false,
     role: "student"
   });
   const [editSaving, setEditSaving] = useState(false);
@@ -647,6 +648,7 @@ export default function AdminPanel({ setCurrentView }) {
       badgesText: (u?.badges || []).join(", "),
       premiumUntilLocal: u?.premiumUntil ? new Date(u.premiumUntil).toISOString().slice(0, 16) : "",
       aiPlus: Boolean(u?.entitlements?.aiPlus),
+      adFree: Boolean(u?.entitlements?.adFree),
       role: u?.role || "student"
     });
   };
@@ -724,7 +726,8 @@ export default function AdminPanel({ setCurrentView }) {
     try {
       const body = {
         premiumUntil: editForm.premiumUntilLocal ? new Date(editForm.premiumUntilLocal).toISOString() : null,
-        aiPlus: Boolean(editForm.aiPlus)
+        aiPlus: Boolean(editForm.aiPlus),
+        adFree: Boolean(editForm.adFree)
       };
       const res = await fetch(apiUrl(`/api/admin/users/${editUser._id}/premium`), {
         method: "PUT",
@@ -1374,6 +1377,8 @@ export default function AdminPanel({ setCurrentView }) {
                 </strong>
                 {" · "}
                 <strong>{editUser.entitlements?.aiPlus ? "AI+ açık" : "AI+ kapalı"}</strong>
+                {" · "}
+                <strong>{editUser.entitlements?.adFree ? "Reklamsız paket açık" : "Reklamsız paket kapalı"}</strong>
               </p>
               <p className="admin-small">
                 <strong>Premium bitiş:</strong> reklamsız deneyim süresi. Boş bırakırsan premium kalkar. Paddle ile gelen
@@ -1395,6 +1400,14 @@ export default function AdminPanel({ setCurrentView }) {
                     onChange={(e) => setEditForm((f) => ({ ...f, aiPlus: e.target.checked }))}
                   />
                   <span>AI yazım modu sınırı yok (manuel AI+)</span>
+                </label>
+                <label className="admin-modal-wide admin-modal-check">
+                  <input
+                    type="checkbox"
+                    checked={editForm.adFree}
+                    onChange={(e) => setEditForm((f) => ({ ...f, adFree: e.target.checked }))}
+                  />
+                  <span>Reklamsız paket (yalnızca reklamları kaldırır)</span>
                 </label>
               </div>
               <div className="admin-premium-quick">
@@ -1418,7 +1431,7 @@ export default function AdminPanel({ setCurrentView }) {
                   onClick={savePremium}
                   disabled={premiumSaving || editSaving}
                 >
-                  {premiumSaving ? "Kaydediliyor…" : "Premium / AI+ kaydet"}
+                  {premiumSaving ? "Kaydediliyor…" : "Paketleri kaydet"}
                 </button>
               </div>
             </div>

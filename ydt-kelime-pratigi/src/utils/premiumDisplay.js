@@ -22,6 +22,11 @@ export function isUserPremium(user) {
   }
 }
 
+/** Reklam gösterilmez: Premium ya da reklamsız paket (sunucudaki isAdFreeUser ile aynı). */
+export function isUserAdFree(user) {
+  return isUserPremium(user) || user?.entitlements?.adFree === true;
+}
+
 export function formatPremiumUntilTr(iso) {
   if (!iso) return "";
   try {
