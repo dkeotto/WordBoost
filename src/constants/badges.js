@@ -11,6 +11,10 @@ const BADGES = {
   EARLY_BIRD: { id: "early_bird", icon: "🌅", name: "Erkenci Kuş", desc: "Sabah 05:00 - 09:00 arası çalıştın." },
   WEEKEND_WARRIOR: { id: "weekend_warrior", icon: "🎉", name: "Hafta Sonu Savaşçısı", desc: "Hafta sonu çalışmayı ihmal etmedin." },
   PAINTER: { id: "painter", icon: "🎨", name: "Ressam", desc: "İlk tablono tamamlayarak sanata olan ilgini gösterdin!" },
+  COLLECTOR_3: { id: "collector_3", icon: "🖼️", name: "Koleksiyoner", desc: "3 farklı tabloyu koleksiyonuna kattın!" },
+  COLLECTOR_10: { id: "collector_10", icon: "🏛️", name: "Kıdemli Koleksiyoner", desc: "10 farklı tablo topladın!" },
+  COLLECTOR_20: { id: "collector_20", icon: "💎", name: "Usta Koleksiyoner", desc: "20 farklı tablo topladın!" },
+  COLLECTOR_30: { id: "collector_30", icon: "🏆", name: "Efsane Koleksiyoner", desc: "30 tablonun tamamını topladın!" },
 };
 
 module.exports = { BADGES };

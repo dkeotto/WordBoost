@@ -583,10 +583,12 @@ router.put('/admin/users/:id/premium', requireAdmin, async (req, res) => {
     }
 
     // Manuel AI+ (Paddle olmadan): entitlements.aiPlus
-    if (typeof req.body?.aiPlus === 'boolean') {
+    // ve reklamsız paket: entitlements.adFree
+    for (const right of ['aiPlus', 'adFree']) {
+      if (typeof req.body?.[right] !== 'boolean') continue;
       const next = { ...(user.entitlements || {}) };
-      if (req.body.aiPlus) next.aiPlus = true;
-      else delete next.aiPlus;
+      if (req.body[right]) next[right] = true;
+      else delete next[right];
       user.entitlements = next;
       user.markModified('entitlements');
     }

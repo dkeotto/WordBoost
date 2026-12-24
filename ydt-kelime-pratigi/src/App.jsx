@@ -20,6 +20,7 @@ const TermsPage = lazy(() => import("./components/TermsPage"));
 const PrivacyPage = lazy(() => import("./components/PrivacyPage"));
 const SiteInfoPage = lazy(() => import("./components/SiteInfoPage"));
 const DrawRevealGame = lazy(() => import("./components/DrawRevealGame"));
+const CollectionView = lazy(() => import("./components/collection/CollectionView"));
 const SpeakingView = lazy(() => import("./components/SpeakingView"));
 const WordOfTheDayView = lazy(() => import("./components/WordOfTheDayView"));
 const ProfileView = lazy(() => import("./components/profile/ProfileView"));
@@ -41,7 +42,7 @@ import AdSlot from "./components/AdSlot";
 import { sanitizeWordList } from "./utils/wordQuality";
 import { readResponseJson } from "./utils/httpJson";
 import { apiUrl } from "./utils/apiUrl";
-import { isUserPremium } from "./utils/premiumDisplay";
+import { isUserAdFree } from "./utils/premiumDisplay";
 import { io } from "socket.io-client";
 import { BADGES } from "./constants/badges";
 import { playSound } from "./utils/gameUtils";
@@ -1038,7 +1039,7 @@ function App() {
       <Suspense fallback={<div style={{ padding: "50px", textAlign: "center", color: "var(--text-color)" }}>Yükleniyor...</div>}>
       {currentView === 'practice' && (
         <PageWithAds
-          isPremium={isUserPremium(user)}
+          isPremium={isUserAdFree(user)}
           slotLeft={import.meta.env.VITE_ADSENSE_SLOT_PRACTICE_LEFT}
           slotRight={import.meta.env.VITE_ADSENSE_SLOT_PRACTICE_RIGHT}
           slotBottom={import.meta.env.VITE_ADSENSE_SLOT_PRACTICE_BOTTOM}
@@ -1116,7 +1117,7 @@ function App() {
       )}
 
       {currentView === 'test' && (
-        <PageWithAds isPremium={isUserPremium(user)}>
+        <PageWithAds isPremium={isUserAdFree(user)}>
           <TestView
             words={words}
             wrongWords={wrongWords}
@@ -1275,8 +1276,15 @@ function App() {
           favorites={favorites?.words || []} 
           toggleFavorite={toggleFavorite} 
           playSound={playSound}
+          onReward={(data) => {
+            setUser((prev) => (prev ? { ...prev, badges: data.badges } : prev));
+            if (data.newBadges?.length > 0) setNewBadgeNotification({ badges: data.newBadges });
+          }}
+          onOpenCollection={() => setCurrentView('collection')}
+          onLogin={() => setShowLogin(true)}
         />
       )}
+      {currentView === 'collection' && <CollectionView user={user} onPlay={() => setCurrentView('draw-reveal')} onLogin={() => setShowLogin(true)} />}
       {currentView === 'room-menu' && <RoomMenuView username={username} createRoom={createRoom} joinRoom={joinRoom} loading={loading} error={error} />}
       {currentView === 'room' && <RoomView roomCode={roomCode} users={users} username={username} isHost={isHost} setCurrentView={setCurrentView} leaveRoom={leaveRoom} />}
       {currentView === 'admin' && <AdminPanel setCurrentView={setCurrentView} onLogout={onLogout} />}

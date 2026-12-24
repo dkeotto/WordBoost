@@ -124,6 +124,7 @@ const Navbar = ({
         { label: 'Eş anlamlı oyunu', icon: 'link', view: 'synonyms' },
         { label: 'Phrasal verb oyunu', icon: 'puzzle', view: 'phrasal-verbs' },
         { label: 'Resim bulmaca', icon: 'palette', view: 'draw-reveal' },
+        { label: 'Koleksiyonum', icon: 'layers', view: 'collection' },
         { label: isInRoom ? 'Oda (aktif)' : 'Arkadaşlarla oda', icon: 'users', view: roomView, active: currentView === 'room-menu' || currentView === 'room' },
         { divider: true },
         { label: 'Liderlik tablosu', icon: 'trophy', view: 'leaderboard' },

@@ -20,6 +20,7 @@ const SHORTCUTS = [
   { view: "dashboard", icon: "chart", label: "İlerleme panelim", hint: "Günlük çalışma ve modül istatistikleri" },
   { view: "wrong-words", icon: "repeat", label: "Yanlışlarım", hint: "Testte yanlış yaptığın kelimeler" },
   { view: "favorites", icon: "star", label: "Favorilerim", hint: "Yıldızladığın kelimeler" },
+  { view: "collection", icon: "layers", label: "Koleksiyonum", hint: "Resim bulmacada kazandığın tablolar" },
   { view: "leaderboard", icon: "trophy", label: "Liderlik tablosu", hint: "Seriye göre sıralama" },
 ];
 

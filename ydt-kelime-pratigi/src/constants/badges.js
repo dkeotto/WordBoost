@@ -11,6 +11,10 @@ export const BADGES = {
   early_bird: { id: 'early_bird', icon: '🌅', name: 'Erkenci Kuş', desc: 'Sabah 05:00 - 09:00 arası çalıştın.' },
   weekend_warrior: { id: 'weekend_warrior', icon: '🎉', name: 'Hafta Sonu Savaşçısı', desc: 'Hafta sonu çalışmayı ihmal etmedin.' },
   painter: { id: 'painter', icon: '🎨', name: 'Ressam', desc: 'İlk tablono tamamlayarak sanata olan ilgini gösterdin!' },
+  collector_3: { id: 'collector_3', icon: '🖼️', name: 'Koleksiyoner', desc: '3 farklı tabloyu koleksiyonuna kattın!' },
+  collector_10: { id: 'collector_10', icon: '🏛️', name: 'Kıdemli Koleksiyoner', desc: '10 farklı tablo topladın!' },
+  collector_20: { id: 'collector_20', icon: '💎', name: 'Usta Koleksiyoner', desc: '20 farklı tablo topladın!' },
+  collector_30: { id: 'collector_30', icon: '🏆', name: 'Efsane Koleksiyoner', desc: '30 tablonun tamamını topladın!' },
 };
 
 /** Rozetlerin çizgi simgeleri (emoji yerine). */
@@ -26,6 +30,10 @@ const BADGE_ICONS = {
   early_bird: "calendar",
   weekend_warrior: "target",
   painter: "palette",
+  collector_3: "layers",
+  collector_10: "star",
+  collector_20: "trophy",
+  collector_30: "crown",
 };
 
 export function badgeIcon(id) {

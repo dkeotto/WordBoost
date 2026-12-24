@@ -12,9 +12,9 @@ import {
   plansForManualMode,
   resolveDisplayPriceForPlan,
 } from "../utils/planPresentation";
-import { formatPremiumUntilTr, isUserPremium } from "../utils/premiumDisplay";
+import { formatPremiumUntilTr, isUserAdFree, isUserPremium } from "../utils/premiumDisplay";
 
-const PLAN_ICON = { premium: "crown", aiPlus: "sparkle", classroom: "school" };
+const PLAN_ICON = { adFree: "shield", premium: "crown", aiPlus: "sparkle", classroom: "school" };
 
 /** Özellik satırının başındaki emoji ve işaretleri atar. */
 const cleanFeature = (f) => String(f || "").replace(/^[^\p{L}\p{N}]+/u, "");
@@ -75,6 +75,7 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
             isPremium: Boolean(d.isPremium),
             premiumUntil: d.premiumUntil || null,
             hasAiPlus: Boolean(d.hasAiPlus),
+            isAdFree: Boolean(d.isAdFree),
           });
         } else setBillingStatus(null);
       })
@@ -108,6 +109,8 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
   const aiPlusLive =
     billingStatus != null ? billingStatus.hasAiPlus : Boolean(user?.entitlements?.aiPlus);
 
+  const adFreeLive = billingStatus != null ? billingStatus.isAdFree : isUserAdFree(user);
+
   const contactHref = `mailto:${salesEmail}?subject=${encodeURIComponent("WordBoost — paket / fiyat sorusu")}`;
 
   return (
@@ -139,6 +142,7 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
                   ? (premiumUntilLive ? <>Bitiş: <b>{formatPremiumUntilTr(premiumUntilLive)}</b></> : "Süresiz premium.")
                   : "Aşağıdaki paketlerden birini seçerek yükseltebilirsin."}
                 {aiPlusLive ? <> · <b>AI+</b> erişimin açık.</> : null}
+                {adFreeLive && !premiumLive ? <> · <b>Reklamsız</b> paketin açık.</> : null}
               </p>
             </div>
           )}
@@ -156,7 +160,7 @@ export default function PricingPage({ user, onBack, onGoPremium }) {
             user={user}
             onGoPremium={onGoPremium}
             showCta={showPaddleCta}
-            active={(p.tier === "premium" && premiumLive) || (p.tier === "aiPlus" && (aiPlusLive || premiumLive))}
+            active={(p.tier === "premium" && premiumLive) || (p.tier === "adFree" && adFreeLive) || (p.tier === "aiPlus" && (aiPlusLive || premiumLive))}
           />
         ))}
       </div>

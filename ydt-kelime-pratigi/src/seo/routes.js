@@ -108,9 +108,9 @@ export const SEO_ROUTES = {
   },
   "draw-reveal": {
     path: "/draw",
-    title: "Çiz ve Bul — İngilizce Kelime Oyunu | WordBoost",
+    title: "Resim Bulmaca — İngilizce Kelime Oyunu | WordBoost",
     description:
-      "Arkadaşlarınızla çizerek İngilizce kelime tahmin edin: eğlenceli, çok oyunculu kelime oyunu.",
+      "İngilizce kelimeleri bil, gizli tablonun parçalarını aç: üç zorluk seviyesi ve ünlü tablolardan oluşan bir koleksiyon.",
     changefreq: "monthly",
     priority: "0.6",
   },
@@ -170,6 +170,12 @@ export const SEO_ROUTES = {
     changefreq: "daily",
     priority: "0.5",
   },
+  collection: {
+    path: "/koleksiyon",
+    title: "Tablo Koleksiyonum — WordBoost",
+    description: "Resim bulmacada kazandığın tablolar, nadirlikleri ve koleksiyon değerin.",
+    index: false,
+  },
   dashboard: {
     path: "/dashboard",
     title: "İlerleme Paneli — WordBoost",
@@ -218,7 +224,7 @@ export const SEO_ROUTES = {
     path: "/pricing",
     title: "Fiyatlandırma — WordBoost Premium, AI+ ve Sınıf Planları",
     description:
-      "WordBoost planlarını karşılaştırın: reklamsız Premium, yapay zekâ destekli AI+ ve öğretmenler için sınıf lisansı.",
+      "WordBoost planlarını karşılaştırın: reklamsız paket, Premium, yapay zekâ destekli AI+ ve öğretmenler için sınıf lisansı.",
     changefreq: "monthly",
     priority: "0.8",
   },

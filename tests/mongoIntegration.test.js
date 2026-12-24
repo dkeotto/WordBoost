@@ -9,6 +9,7 @@ const m = require('../src/models');
 const { recordAssignmentProgress } = require('../src/lib/assignmentProgress');
 const { issueCode, checkCode, MAX_ATTEMPTS } = require('../src/lib/verificationCodes');
 const { scoreAnswerOnce, DAILY_SCORE_LIMIT } = require('../src/lib/studyStats');
+const { startPuzzle, finishPuzzle } = require('../src/lib/collection');
 const { failedWordsPipeline } = require('../src/routes/classes');
 
 const uri = process.env.MONGO_TEST_URI;
@@ -59,6 +60,20 @@ test('gerçek MongoDB', { skip: !isLocal && 'MONGO_TEST_URI yok' }, async (t) =>
     const at = new Date('2026-03-11T11:00:00Z');
     assert.ok(await scoreAnswerOnce(m.User, u, 'words:son', known, at));
     assert.equal(await scoreAnswerOnce(m.User, u, 'words:fazla', known, at), null);
+  });
+
+  await t.test('koleksiyon: aynı bulmaca aynı anda iki kez bitirilse de tek kart gelir', async () => {
+    const { _id } = await m.User.create({ username: 'koleksiyon', email: 'k@example.com', stats: {} });
+    const load = () => m.User.findById(_id).select('artCards puzzles badges');
+    const painting = await startPuzzle(m.User, await load(), 'easy', new Date(Date.now() - 60000));
+    const user = await load();
+    const won = await Promise.all(Array.from({ length: 10 }, () => finishPuzzle(m.User, user, 'easy')));
+    assert.equal(won.filter(Boolean).length, 1);
+    const after = await load();
+    assert.equal(after.artCards[painting].n, 1);
+    assert.ok(after.artCards[painting].at instanceof Date);
+    assert.deepEqual([after.badges, after.puzzles?.easy], [['painter'], undefined]);
+    assert.equal((await m.User.findById(_id)).artCards, undefined);
   });
 
   await t.test('zor kelimeler gerçek kayıtlardan bulunur', async () => {

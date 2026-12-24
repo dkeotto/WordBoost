@@ -159,7 +159,7 @@ const FEATURE_SECTIONS = [
         </p>
         <ul>
           <li>
-            <strong>Fiyatlar sayfası:</strong> Premium (abonelik), AI+ (tek seferlik yapay zekâ paketi) ve okul veya
+            <strong>Fiyatlar sayfası:</strong> Reklamsız paket, Premium (abonelik), AI+ (tek seferlik yapay zekâ paketi) ve okul veya
             sınıf çözümleri tek ekranda özetlenir. Gösterilen tutarlar sunucudaki plan ve <code>displayPrice</code>{" "}
             tanımlarıyla uyumlu olabilir; canlı satış için Paddle entegrasyonu kullanılır.
           </li>

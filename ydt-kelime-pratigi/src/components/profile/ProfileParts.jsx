@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
+import { collectorTitle } from "../../utils/puzzleRules";
 import { badgeIcon } from "../../constants/badges";
 import { avatarKind } from "../../utils/profileStats";
 import { pathForView, canonicalUrl } from "../../seo/routes";
@@ -52,6 +53,7 @@ export function CopyLinkButton({ username }) {
 
 /** Üst kart: avatar, ad, kullanıcı adı, PRO, biyografi, katılım. */
 export function ProfileHero({ user, summary, isPremium, actions, avatarSlot }) {
+  const collector = collectorTitle(user.badges);
   return (
     <section className="prof-card prof-hero" aria-labelledby="prof-name">
       <div className="prof-hero-avatar">{avatarSlot || <Avatar user={user} />}</div>
@@ -64,7 +66,7 @@ export function ProfileHero({ user, summary, isPremium, actions, avatarSlot }) {
             </span>
           ) : null}
         </div>
-        <p className="prof-handle">@{user.username}</p>
+        <p className="prof-handle">@{user.username}{collector ? <span className="prof-collector"> · <Icon name="layers" size={13} /> {collector}</span> : null}</p>
         <p className={`prof-bio ${user.bio ? "" : "is-empty"}`}>{user.bio || "Henüz biyografi eklenmemiş."}</p>
         {summary.joinedLabel ? (
           <p className="prof-joined">
